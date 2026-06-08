@@ -1,0 +1,107 @@
+{
+  "name": "custom-background-images",
+  "displayName": "Custom Background Images",
+  "description": "Add custom background images to the VS Code and Cursor workbench — editor, sidebar, bottom panel, and agent sidebar.",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": {
+    "name": "Hadi Hajihosseini"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hadiMh/CustomBackgroundVsCodeExtension.git"
+  },
+  "publisher": "HadiHajihosseini",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "keywords": [
+    "background",
+    "custom background",
+    "background image",
+    "editor background",
+    "sidebar background",
+    "customization",
+    "workbench",
+    "theme",
+    "cursor",
+    "aesthetic"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "customBackgroundImages.apply",
+        "title": "Apply Custom Backgrounds",
+        "category": "Custom Background"
+      },
+      {
+        "command": "customBackgroundImages.disable",
+        "title": "Disable Custom Backgrounds",
+        "category": "Custom Background"
+      },
+      {
+        "command": "customBackgroundImages.openPanel",
+        "title": "Open Background Settings",
+        "category": "Custom Background"
+      },
+      {
+        "command": "customBackgroundImages.preview",
+        "title": "Preview Background Layout",
+        "category": "Custom Background"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "customBackgroundImages",
+          "title": "Custom Background",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "customBackgroundImages": [
+        {
+          "type": "webview",
+          "id": "customBackgroundImages.settings",
+          "name": "Settings"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Custom Background Images",
+      "properties": {
+        "customBackgroundImages.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable custom background images."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package",
+    "vscode:uninstall": "node ./out/uninstall.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.3"
+  },
+  "dependencies": {
+    "@vscode/sudo-prompt": "^9.3.2"
+  }
+}
