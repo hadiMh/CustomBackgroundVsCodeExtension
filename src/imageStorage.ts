@@ -61,19 +61,6 @@ export class ImageStorage {
     try {
       await fs.promises.unlink(absolutePath);
     } catch {
-      // File may already be gone.
-    }
-  }
-
-  async getImageDataUri(imageFile: string): Promise<string | undefined> {
-    const absolutePath = this.getAbsolutePath(imageFile);
-    try {
-      const buffer = await fs.promises.readFile(absolutePath);
-      const ext = path.extname(imageFile).slice(1).toLowerCase() || 'png';
-      const mime = ext === 'svg' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
-      return `data:${mime};base64,${buffer.toString('base64')}`;
-    } catch {
-      return undefined;
     }
   }
 }

@@ -56,7 +56,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     })
   );
 
-  await patchApplier.promptApplyIfNeeded();
+  setTimeout(() => {
+    void patchApplier.promptApplyIfNeeded();
+  }, 2500);
 }
 
 export function deactivate(): void {

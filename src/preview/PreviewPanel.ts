@@ -45,7 +45,7 @@ export class PreviewPanel {
 
     this.panel.webview.onDidReceiveMessage(async message => {
       if (message.type === 'ready') {
-        await this.refresh();
+        this.refresh();
       }
     });
 
@@ -54,12 +54,20 @@ export class PreviewPanel {
     });
   }
 
-  async refresh(): Promise<void> {
-    const payload = await buildPanelState(this.configManager, this.imageStorage);
-    await this.refreshWithPayload(payload);
+  refresh(): void {
+    if (!this.panel) {
+      return;
+    }
+
+    const payload = buildPanelState(
+      this.configManager,
+      this.panel.webview,
+      this.context
+    );
+    this.refreshWithPayload(payload);
   }
 
-  async refreshWithPayload(payload: PanelStatePayload): Promise<void> {
+  refreshWithPayload(payload: PanelStatePayload): void {
     if (!this.panel) {
       return;
     }

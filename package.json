@@ -31,7 +31,11 @@
     "Other"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onView:customBackgroundImages.settings",
+    "onCommand:customBackgroundImages.apply",
+    "onCommand:customBackgroundImages.disable",
+    "onCommand:customBackgroundImages.openPanel",
+    "onCommand:customBackgroundImages.preview"
   ],
   "extensionKind": [
     "ui"

@@ -1,5 +1,6 @@
+import * as vscode from 'vscode';
+
 import { ConfigManager } from '../configManager';
-import { ImageStorage } from '../imageStorage';
 import {
   BACKGROUND_REGIONS,
   BackgroundRegion,
@@ -8,7 +9,7 @@ import {
 } from '../types';
 
 export interface WebviewRegionState extends RegionBackgroundConfig {
-  previewDataUri?: string;
+  previewImageUri?: string;
 }
 
 export interface PanelStatePayload {
@@ -16,30 +17,34 @@ export interface PanelStatePayload {
   regionLabels: typeof REGION_LABELS;
 }
 
-export async function buildRegionState(
+export function buildRegionState(
   region: BackgroundRegion,
   configManager: ConfigManager,
-  imageStorage: ImageStorage
-): Promise<WebviewRegionState> {
+  webview: vscode.Webview,
+  context: vscode.ExtensionContext
+): WebviewRegionState {
   const config = configManager.getSettings()[region];
-  const previewDataUri = config.imageFile
-    ? await imageStorage.getImageDataUri(config.imageFile)
+  const previewImageUri = config.imageFile
+    ? webview
+        .asWebviewUri(vscode.Uri.joinPath(context.globalStorageUri, 'images', config.imageFile))
+        .toString()
     : undefined;
 
   return {
     ...config,
-    previewDataUri
+    previewImageUri
   };
 }
 
-export async function buildPanelState(
+export function buildPanelState(
   configManager: ConfigManager,
-  imageStorage: ImageStorage
-): Promise<PanelStatePayload> {
+  webview: vscode.Webview,
+  context: vscode.ExtensionContext
+): PanelStatePayload {
   const regions = {} as Record<BackgroundRegion, WebviewRegionState>;
 
   for (const region of BACKGROUND_REGIONS) {
-    regions[region] = await buildRegionState(region, configManager, imageStorage);
+    regions[region] = buildRegionState(region, configManager, webview, context);
   }
 
   return {

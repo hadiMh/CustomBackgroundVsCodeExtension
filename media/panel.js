@@ -5,7 +5,6 @@
   let state = { regions: {}, regionLabels: {} };
 
   const persisted = vscode.getState() || { collapsed: {} };
-  let initialLoadDone = false;
 
   function post(type, payload = {}) {
     vscode.postMessage({ type, ...payload });
@@ -17,18 +16,6 @@
 
   function isCollapsed(region) {
     return persisted.collapsed[region] === true;
-  }
-
-  function setLoading(loading) {
-    const loadingEl = document.getElementById('panel-loading');
-    const contentEl = document.getElementById('panel-content');
-    if (loadingEl) {
-      loadingEl.classList.toggle('is-hidden', !loading);
-      loadingEl.setAttribute('aria-busy', loading ? 'true' : 'false');
-    }
-    if (contentEl) {
-      contentEl.classList.toggle('is-hidden', loading);
-    }
   }
 
   function buildFilter(config) {
@@ -79,9 +66,9 @@
       return;
     }
 
-    previewEl.classList.toggle('empty', !config.previewDataUri);
+    previewEl.classList.toggle('empty', !config.previewImageUri);
 
-    if (!config.previewDataUri) {
+    if (!config.previewImageUri) {
       previewEl.innerHTML = '';
       previewEl.textContent = 'No image selected';
       return;
@@ -96,8 +83,8 @@
       previewEl.appendChild(img);
     }
 
-    if (img.src !== config.previewDataUri) {
-      img.src = config.previewDataUri;
+    if (img.src !== config.previewImageUri) {
+      img.src = config.previewImageUri;
     }
 
     img.style.opacity = String(config.opacity);
@@ -123,7 +110,7 @@
         </div>
       </summary>
       <div class="region-body">
-        <div class="preview ${config.previewDataUri ? '' : 'empty'}"></div>
+        <div class="preview ${config.previewImageUri ? '' : 'empty'}"></div>
         <div class="actions">
           <button type="button" class="primary" data-action="pick">Choose Image</button>
           <button type="button" class="secondary" data-action="clear" ${config.imageFile ? '' : 'disabled'}>Remove</button>
@@ -331,18 +318,9 @@
   window.addEventListener('message', event => {
     const message = event.data;
 
-    if (message.type === 'loading') {
-      if (!initialLoadDone) {
-        setLoading(true);
-      }
-      return;
-    }
-
     if (message.type === 'state') {
       state = message.payload;
       render();
-      setLoading(false);
-      initialLoadDone = true;
       return;
     }
 
@@ -351,6 +329,5 @@
     }
   });
 
-  setLoading(true);
   post('ready');
 })();

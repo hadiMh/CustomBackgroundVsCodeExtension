@@ -57,8 +57,8 @@
       bg.appendChild(img);
     }
 
-    if (img.src !== config.previewDataUri) {
-      img.src = config.previewDataUri;
+    if (img.src !== config.previewImageUri) {
+      img.src = config.previewImageUri;
     }
 
     img.style.objectFit =
@@ -93,9 +93,9 @@
     badge.textContent = label;
 
     el.classList.toggle('sim-region--disabled', !config.enabled);
-    el.classList.toggle('sim-region--empty', !config.previewDataUri);
+    el.classList.toggle('sim-region--empty', !config.previewImageUri);
 
-    if (!config.enabled || !config.previewDataUri) {
+    if (!config.enabled || !config.previewImageUri) {
       bg.textContent = '';
       bg.style.backgroundImage = '';
       bg.style.opacity = '';

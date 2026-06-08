@@ -44,7 +44,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       try {
         switch (message.type) {
           case 'ready':
-            await this.pushState();
+            this.pushState();
             break;
           case 'pickImage':
             await this.pickImage(message.region as BackgroundRegion);
@@ -73,8 +73,8 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     });
   }
 
-  async refresh(): Promise<void> {
-    await this.pushState();
+  refresh(): void {
+    this.pushState();
   }
 
   private async pickImage(region: BackgroundRegion): Promise<void> {
@@ -104,7 +104,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
         position: 'center'
       });
 
-      await this.pushRegionState(region);
+      this.pushRegionState(region);
       vscode.window.showInformationMessage(
         `Image saved for ${REGION_LABELS[region]}. Open Preview Layout or click Apply & Reload.`
       );
@@ -121,7 +121,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       imageFile: undefined,
       enabled: false
     });
-    await this.pushRegionState(region);
+    this.pushRegionState(region);
   }
 
   private async updateRegion(
@@ -135,31 +135,40 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     }
   }
 
-  private async pushRegionState(region: BackgroundRegion): Promise<void> {
-    const config = await buildRegionState(region, this.configManager, this.imageStorage);
-
-    if (this.view) {
-      this.view.webview.postMessage({ type: 'regionUpdate', region, config });
+  private pushRegionState(region: BackgroundRegion): void {
+    if (!this.view) {
+      return;
     }
+
+    const config = buildRegionState(
+      region,
+      this.configManager,
+      this.view.webview,
+      this.context
+    );
+
+    this.view.webview.postMessage({ type: 'regionUpdate', region, config });
 
     if (this.previewPanel.isOpen) {
       this.previewPanel.updateRegionState(region, config);
     }
   }
 
-  private async pushState(): Promise<void> {
-    if (this.view) {
-      this.view.webview.postMessage({ type: 'loading' });
+  private pushState(): void {
+    if (!this.view) {
+      return;
     }
 
-    const payload = await buildPanelState(this.configManager, this.imageStorage);
+    const payload = buildPanelState(
+      this.configManager,
+      this.view.webview,
+      this.context
+    );
 
-    if (this.view) {
-      this.view.webview.postMessage({ type: 'state', payload });
-    }
+    this.view.webview.postMessage({ type: 'state', payload });
 
     if (this.previewPanel.isOpen) {
-      await this.previewPanel.refreshWithPayload(payload);
+      this.previewPanel.refreshWithPayload(payload);
     }
   }
 
@@ -183,11 +192,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
   <title>Custom Background Images</title>
 </head>
 <body>
-  <div id="panel-loading" class="panel-loading" aria-busy="true" aria-live="polite">
-    <div class="panel-loading__spinner" role="presentation"></div>
-    <p class="panel-loading__text">Loading settings…</p>
-  </div>
-  <div id="panel-content" class="panel-content is-hidden">
+  <div id="panel-content" class="panel-content">
     <header class="page-header">
       <h1>Custom Background Images</h1>
       <p class="subtitle">Pick images for each area. Use Preview Layout to see changes before applying.</p>
