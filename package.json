@@ -3,6 +3,7 @@
   "displayName": "Custom Background Images",
   "description": "Add custom background images to the VS Code and Cursor workbench — editor, sidebar, bottom panel, and agent sidebar.",
   "version": "1.0.0",
+  "icon": "media/icon.png",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
     "name": "Hadi Hajihosseini"
@@ -69,7 +70,7 @@
         {
           "id": "customBackgroundImages",
           "title": "Custom Background",
-          "icon": "media/icon.svg"
+          "icon": "media/icon.png"
         }
       ]
     },
