@@ -69,11 +69,13 @@ export class PatchApplier {
 
     try {
       const state = await this.patcher.getPatchState();
-      if (state === PatchState.Current) {
-        await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, PATCH_VERSION);
-        return false;
+      if (state === PatchState.None || state === PatchState.Legacy) {
+        return true;
       }
-      return state === PatchState.None || state === PatchState.Legacy;
+      return (
+        cachedVersion !== PATCH_VERSION ||
+        appliedFingerprint !== settingsFingerprint(settings)
+      );
     } catch {
       return false;
     }

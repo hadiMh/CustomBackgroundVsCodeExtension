@@ -388,12 +388,21 @@ export class CssGenerator {
     const agentScript = agentRegion ? buildAuxiliarybarMountScript(agentRegion) : '';
 
     return `
+${this.buildCleanupScript()}
 ${this.buildThemeStyle()}
 ${this.buildCorruptionHideStyle()}
 const style = document.createElement('style');
+style.className = 'custom-background-images-style';
 style.textContent = ${JSON.stringify(style)};
 document.head.appendChild(style);
 ${agentScript}`;
+  }
+
+  private buildCleanupScript(): string {
+    return `
+document.querySelectorAll('.ebi-agent-bg-overlay').forEach(function(el) { el.remove(); });
+document.querySelectorAll('style.custom-background-images-style').forEach(function(el) { el.remove(); });
+`;
   }
 
   private async getActiveRegions(): Promise<ActiveRegion[]> {

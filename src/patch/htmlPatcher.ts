@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { resolveWorkbenchHtmlPath } from './vscodePaths';
 
 export const PATCH_MARKER = 'custom-background-images';
-export const PATCH_VERSION = '1.0.0';
+export const PATCH_VERSION = '1.0.1';
 
 export enum PatchState {
   None = 'none',
@@ -49,7 +49,7 @@ export class HtmlPatcher {
 
   async apply(scriptContent: string): Promise<boolean> {
     if (!scriptContent.trim()) {
-      return false;
+      return this.restore();
     }
 
     const marker = `${PATCH_MARKER}@${PATCH_VERSION}`;

@@ -126,8 +126,8 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       imageFile: undefined,
       enabled: false
     });
-    await this.syncWorkbenchPatch();
     this.pushRegionState(region);
+    await this.syncWorkbenchPatchAndReload();
   }
 
   private async updateRegion(
@@ -140,13 +140,13 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       this.previewPanel.patchRegion(region, patch);
     }
 
-    if (patch.enabled === false) {
-      await this.syncWorkbenchPatch();
+    if (patch.enabled === false || patch.imageFile === undefined) {
+      await this.syncWorkbenchPatchAndReload();
     }
   }
 
-  private async syncWorkbenchPatch(): Promise<void> {
-    await this.patchApplier.apply();
+  private async syncWorkbenchPatchAndReload(): Promise<void> {
+    await this.patchApplier.applyAndReload();
   }
 
   private pushRegionState(region: BackgroundRegion): void {
