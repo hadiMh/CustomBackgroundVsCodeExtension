@@ -1,25 +1,33 @@
-# Custom Background Images
-
 <p align="center">
-  <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension">
-    <img alt="GitHub repository" src="https://img.shields.io/badge/GitHub-CustomBackgroundVsCodeExtension-181717?style=for-the-badge&logo=github&logoColor=white">
-  </a>
+  <img alt="Custom Background Images extension icon" src="media/icon-large.png" width="72" height="72" style="vertical-align: middle;" />
+  &nbsp;
+  <span style="font-size: 36px; font-weight: bold; vertical-align: middle;">Custom Background Images</span>
 </p>
 
 <p align="center">
-  <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-1.85%2B-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white">
-  <img alt="Cursor" src="https://img.shields.io/badge/Cursor-Compatible-000000?style=for-the-badge&logo=cursor&logoColor=white">
+  <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension" alt="GitHub repository">
+    <img src="https://img.shields.io/github/stars/hadiMh/CustomBackgroundVsCodeExtension?style=flat-square&logo=github" /></a>
+  <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases" alt="Version">
+    <img src="https://img.shields.io/badge/version-1.0.0-blue?style=flat-square" /></a>
+  <a href="https://code.visualstudio.com/" alt="VS Code">
+    <img src="https://img.shields.io/badge/VS%20Code-1.85%2B-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" /></a>
+  <a href="https://cursor.com/" alt="Cursor">
+    <img src="https://img.shields.io/badge/Cursor-Compatible-000000?style=flat-square&logo=cursor&logoColor=white" /></a>
+  <a href="LICENSE" alt="License">
+    <img src="https://img.shields.io/badge/license-Custom%20Source-lightgrey?style=flat-square" /></a>
+  <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues" alt="Issues">
+    <img src="https://img.shields.io/github/issues/hadiMh/CustomBackgroundVsCodeExtension?style=flat-square" /></a>
 </p>
 
-<p align="center"><strong>Created by Hadi Hajihosseini.</strong></p>
+<img width="1100" height="720" alt="Custom Background Images — live preview and apply workflow" src="https://github.com/user-attachments/assets/30de31ec-f131-4ee2-b08c-67b046c08d63" />
 
-> Add custom background images to the VS Code and Cursor workbench — **editor**, **sidebar**, **bottom panel**, and **agent / secondary sidebar** — with live preview, per-region controls, and one-click apply.
+**Custom Background Images** is a VS Code and Cursor extension for adding custom background images to the workbench — **editor**, **sidebar**, **bottom panel**, and **agent / secondary sidebar** — with live preview, per-region controls, and one-click apply.
 
-**Custom Background Images** lets you set a different background for each major area of the workbench. Tune opacity, blur, brightness, and grayscale independently, preview the full layout before committing, then apply with a single reload.
+Tune opacity, blur, brightness, and grayscale independently for each region, preview the full layout before committing, then apply with a single reload. Works on desktop **Visual Studio Code** (1.85+) and **Cursor**.
 
-Works in **Visual Studio Code** (1.85+) and **Cursor** on desktop.
-
-**Repository:** [github.com/hadiMh/CustomBackgroundVsCodeExtension](https://github.com/hadiMh/CustomBackgroundVsCodeExtension)
+<p align="center">
+  <img width="3554" height="2390" alt="Custom Background Images — workbench with per-region backgrounds" src="https://github.com/user-attachments/assets/84eb38c2-75b1-4e1d-b10c-1df3e60c9d36" />
+</p>
 
 ---
 
@@ -68,7 +76,7 @@ Works in **Visual Studio Code** (1.85+) and **Cursor** on desktop.
 ## Getting started
 
 1. **Clone and build** from [the repository](https://github.com/hadiMh/CustomBackgroundVsCodeExtension) or install from a `.vsix` (see [Development](#development)).
-2. Open the **Custom Background** view on the activity bar (image icon).
+2. Open the **Custom Background** view on the activity bar.
 3. For each region you want to customize:
    - Click **Choose Image** and select a file from disk.
    - Adjust **Opacity**, **Blur**, **Brightness**, and other sliders.
@@ -181,7 +189,8 @@ Example in `settings.json`:
 ```text
 CustomBackgroundVsCodeExtension/
 ├── media/                    # Webview UI assets
-│   ├── icon.svg              # Activity bar icon
+│   ├── icon.png              # Marketplace and activity bar icon (128x128)
+│   ├── icon-large.png        # README and promotional display (512x512)
 │   ├── panel.css / panel.js  # Settings sidebar webview
 │   └── preview.css / preview.js
 ├── src/
@@ -291,8 +300,14 @@ Copyright © 2026 **Hadi Hajihosseini**. **Custom Background Images Source Licen
 
 ## Feedback
 
-Found a bug or have an idea? [Open an issue](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues) or [pull request](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/pulls) on the project repository.
+Found a bug or have an idea?
+
+[![GitHub issues](https://img.shields.io/github/issues/hadiMh/CustomBackgroundVsCodeExtension?style=flat-square)](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues)
+[![GitHub pull requests](https://img.shields.io/github/issues-pr/hadiMh/CustomBackgroundVsCodeExtension?style=flat-square)](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/pulls)
 
 ---
 
-**Custom Background Images** — created by Hadi Hajihosseini. Make your editor feel like yours, without leaving the IDE.
+<p align="center">
+  <strong>Custom Background Images</strong> — created by <a href="https://github.com/hadiMh">Hadi Hajihosseini</a>.<br />
+  Make your editor feel like yours, without leaving the IDE.
+</p>
