@@ -1,50 +1,43 @@
+<p align="center">
+  <img alt="Custom Background Images extension icon" src="media/icon-large.png" width="88" height="88" />
+</p>
+
 <h1 align="center">Custom Background Images</h1>
 
-<h3 align="center">Works with Visual Studio Code &amp; Cursor</h3>
+<p align="center"><em>Works with Visual Studio Code &amp; Cursor</em></p>
 
 <p align="center">
   <a href="https://code.visualstudio.com/">
-    <img alt="Visual Studio Code 1.85 or newer" src="https://img.shields.io/badge/Visual%20Studio%20Code-1.85%2B-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white&labelColor=1e1e1e" />
+    <img alt="Visual Studio Code 1.85 or newer" src="https://img.shields.io/badge/VS%20Code-1.85%2B-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" />
   </a>
-  &nbsp;&nbsp;
+  &nbsp;
   <a href="https://cursor.com/">
-    <img alt="Cursor desktop editor" src="https://img.shields.io/badge/Cursor-Desktop%20Editor-000000?style=for-the-badge&logo=cursor&logoColor=white&labelColor=1e1e1e" />
+    <img alt="Cursor desktop editor" src="https://img.shields.io/badge/Cursor-Compatible-5C2D91?style=flat-square&logo=cursor&logoColor=white" />
   </a>
 </p>
 
 <p align="center">
-  <strong>Bring custom backgrounds to every corner of your workbench</strong><br />
-  <code>editor</code> · <code>sidebar</code> · <code>panel</code> · <code>agent sidebar</code> — live preview, per-region controls, one-click apply
-</p>
-<p align="center">
-  <img alt="Custom Background Images extension icon" src="media/icon-large.png" width="96" height="96" />
+  Bring custom backgrounds to every corner of your workbench<br />
+  <sub><code>editor</code> · <code>sidebar</code> · <code>panel</code> · <code>agent sidebar</code> — live preview, per-region controls, one-click apply</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension">
-    <img alt="GitHub Repository" src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white" />
-  </a>
-  &nbsp;&nbsp;
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases">
-    <img alt="Version 1.0.1" src="https://img.shields.io/badge/Version-1.0.1-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" />
+    <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" />
   </a>
-  &nbsp;&nbsp;
-  <a href="LICENSE">
-    <img alt="License" src="https://img.shields.io/badge/License-Custom%20Source-F59E0B?style=for-the-badge" />
-  </a>
-  &nbsp;&nbsp;
+  &nbsp;
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues">
-    <img alt="Report an Issue" src="https://img.shields.io/badge/Issues-Report%20Here-EF4444?style=for-the-badge&logo=github&logoColor=white" />
+    <img alt="Report an issue" src="https://img.shields.io/badge/issues-report-EF4444?style=flat-square&logo=github&logoColor=white" />
   </a>
 </p>
 
 <p align="center">
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases">
-    <img alt="Download Release" src="https://img.shields.io/badge/Download-Latest%20Release-22C55E?style=for-the-badge&logo=github&logoColor=white" />
+    <img alt="Download latest release" src="https://img.shields.io/badge/download-latest%20release-22C55E?style=for-the-badge&logo=github&logoColor=white" />
   </a>
   &nbsp;&nbsp;
   <a href="#getting-started">
-    <img alt="Getting Started" src="https://img.shields.io/badge/Quick%20Start-Get%20Started-6366F1?style=for-the-badge" />
+    <img alt="Get started" src="https://img.shields.io/badge/quick%20start-get%20started-6366F1?style=for-the-badge" />
   </a>
 </p>
 
@@ -54,23 +47,29 @@
 
 > **Custom Background Images** lets you personalize the VS Code and Cursor workbench with your own photos — tune **opacity**, **blur**, **brightness**, and **grayscale** per region, **preview the full layout** before committing, then **apply with one reload**.
 
-[Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Commands](#commands) · [Development](#development) · [License](#license) · [Feedback](#feedback)
+[Key features](#key-features) · [Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Commands](#commands) · [Development](#development) · [License](#license) · [Feedback](#feedback)
 
 ---
 
-## Highlights
+## Key features
+
+Most background extensions ask you to edit `settings.json`, guess your values, and **reload the entire editor** just to see if it looks right. Custom Background Images is built around **see first, apply when ready**.
 
 | | |
 |:---:|:---|
-| 🖼️ **Four regions** | Editor, sidebar, bottom panel, and agent / secondary sidebar — each with its own image and style |
-| 🎛️ **Fine-grained controls** | Opacity, blur, brightness, grayscale, size, and position presets per region |
-| 👁️ **Live preview** | Simulated workbench updates in real time as you move sliders |
-| ⚡ **One-click apply** | Preview first, then **Apply & Reload** when you are happy |
-| 🔄 **Safe disable** | Remove injected styles and restore the original workbench on disable or uninstall |
-| 🤖 **Cursor agent support** | Dedicated handling for the unified agent sidebar and glass-surface transparency |
+| 👁️ **Instant live preview** | See changes **immediately** in the settings panel and **Preview Layout** — no reload required while you tune your look |
+| 🎛️ **Opacity, blur, brightness & grayscale** | Per-region sliders for readability — soften backgrounds with opacity, blur busy images, or go monochrome with grayscale |
+| ✅ **Enable or disable each section** | Turn editor, sidebar, panel, or agent sidebar on/off independently — only the areas you want get a background |
+| 🖼️ **A different image per region** | Pick a unique background for the editor, sidebar, bottom panel, and agent sidebar — not one image stretched everywhere |
+| 🧭 **Visual sidebar panel** | Choose images, move sliders, and toggle regions from a dedicated activity-bar UI — no manual JSON editing |
+| 🖥️ **Full workbench preview** | Open **Preview Layout** for a simulated editor that updates in real time before you commit |
+| 🤖 **Cursor agent sidebar** | First-class support for Cursor’s agent / unified sidebar, including glass-surface transparency |
+| ⚡ **One reload to apply** | Happy with the preview? Click **Apply & Reload** once — disable or remove a region and the workbench updates automatically |
+| 🔄 **Safe disable & restore** | **Disable & Reload** or uninstall removes the patch and restores your original `workbench.html` |
 
-## How to Use
-<img width="1100" height="720" alt="Custom Background Images — live preview and apply workflow" src="https://github.com/user-attachments/assets/30de31ec-f131-4ee2-b08c-67b046c08d63" />
+<p align="center">
+  <img width="3554" height="2390" alt="Custom Background Images — workbench with per-region backgrounds" src="https://github.com/user-attachments/assets/84eb38c2-75b1-4e1d-b10c-1df3e60c9d36" />
+</p>
 
 ---
 
