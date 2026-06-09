@@ -1,5 +1,7 @@
 .vscode/**
 .vscode-test/**
+.cursor/**
+publish/**
 src/**
 .gitignore
 tsconfig.json
