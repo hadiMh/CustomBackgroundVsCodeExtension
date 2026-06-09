@@ -2,10 +2,16 @@ import * as vscode from 'vscode';
 
 import { ConfigManager } from '../configManager';
 import { ImageStorage } from '../imageStorage';
+import { BackgroundSettings } from '../types';
 import { CssGenerator } from './cssGenerator';
 import { HtmlPatcher, PATCH_VERSION, PatchState } from './htmlPatcher';
 
 const APPLIED_PATCH_VERSION_KEY = 'appliedPatchVersion';
+const APPLIED_SETTINGS_KEY = 'appliedSettingsFingerprint';
+
+function settingsFingerprint(settings: BackgroundSettings): string {
+  return JSON.stringify(settings);
+}
 
 export class PatchApplier {
   private readonly patcher = new HtmlPatcher();
@@ -32,6 +38,7 @@ export class PatchApplier {
     const applied = await this.patcher.apply(script);
     if (applied) {
       await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, PATCH_VERSION);
+      await this.context.globalState.update(APPLIED_SETTINGS_KEY, settingsFingerprint(settings));
     }
     return applied;
   }
@@ -40,6 +47,7 @@ export class PatchApplier {
     const restored = await this.patcher.restore();
     if (restored) {
       await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, undefined);
+      await this.context.globalState.update(APPLIED_SETTINGS_KEY, undefined);
     }
     return restored;
   }
@@ -49,8 +57,13 @@ export class PatchApplier {
       return false;
     }
 
+    const settings = this.configManager.getSettings();
     const cachedVersion = this.context.globalState.get<string>(APPLIED_PATCH_VERSION_KEY);
-    if (cachedVersion === PATCH_VERSION) {
+    const appliedFingerprint = this.context.globalState.get<string>(APPLIED_SETTINGS_KEY);
+    if (
+      cachedVersion === PATCH_VERSION &&
+      appliedFingerprint === settingsFingerprint(settings)
+    ) {
       return false;
     }
 
