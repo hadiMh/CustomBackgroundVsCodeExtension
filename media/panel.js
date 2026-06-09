@@ -1,7 +1,6 @@
 (function () {
   const vscode = acquireVsCodeApi();
 
-  /** @type {Record<string, any>} */
   let state = { regions: {}, regionLabels: {} };
 
   const initialStateEl = document.getElementById('initial-state');
@@ -9,7 +8,6 @@
     try {
       state = JSON.parse(initialStateEl.textContent);
     } catch {
-      // Fall back to extension host state message.
     }
   }
 

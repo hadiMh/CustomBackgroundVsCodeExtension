@@ -15,10 +15,7 @@ interface ActiveRegion {
 }
 
 const CORRUPTION_MESSAGES = [
-  'installation appears to be corrupt. Please reinstall.',
-  'parece estar dañada. Vuelva a instalar.',
-  'semble être endommagée. Effectuez une réinstallation.',
-  '安装似乎损坏。请重新安装。'
+  'installation appears to be corrupt. Please reinstall.'
 ];
 
 function buildFilter(blur: number, brightness: number, grayscale: number): string {

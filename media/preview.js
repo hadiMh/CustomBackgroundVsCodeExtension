@@ -1,7 +1,6 @@
 (function () {
   const vscode = acquireVsCodeApi();
 
-  /** @type {Record<string, any>} */
   let state = { regions: {}, regionLabels: {} };
 
   const REGION_MAP = {

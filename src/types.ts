@@ -16,7 +16,6 @@ export const REGION_LABELS: Record<BackgroundRegion, string> = {
 
 export interface RegionBackgroundConfig {
   enabled: boolean;
-  /** Filename relative to the extension images storage folder */
   imageFile?: string;
   opacity: number;
   size: 'cover' | 'contain' | 'auto';
