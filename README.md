@@ -18,16 +18,17 @@
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues" alt="Issues">
     <img src="https://img.shields.io/github/issues/hadiMh/CustomBackgroundVsCodeExtension?style=flat-square" /></a>
 </p>
-
-<img width="1100" height="720" alt="Custom Background Images — live preview and apply workflow" src="https://github.com/user-attachments/assets/30de31ec-f131-4ee2-b08c-67b046c08d63" />
+## Example
+<p align="center">
+  <img width="3554" height="2390" alt="Custom Background Images — workbench with per-region backgrounds" src="https://github.com/user-attachments/assets/84eb38c2-75b1-4e1d-b10c-1df3e60c9d36" />
+</p>
 
 **Custom Background Images** is a VS Code and Cursor extension for adding custom background images to the workbench — **editor**, **sidebar**, **bottom panel**, and **agent / secondary sidebar** — with live preview, per-region controls, and one-click apply.
 
 Tune opacity, blur, brightness, and grayscale independently for each region, preview the full layout before committing, then apply with a single reload. Works on desktop **Visual Studio Code** (1.85+) and **Cursor**.
 
-<p align="center">
-  <img width="3554" height="2390" alt="Custom Background Images — workbench with per-region backgrounds" src="https://github.com/user-attachments/assets/84eb38c2-75b1-4e1d-b10c-1df3e60c9d36" />
-</p>
+## How to Use
+<img width="1100" height="720" alt="Custom Background Images — live preview and apply workflow" src="https://github.com/user-attachments/assets/30de31ec-f131-4ee2-b08c-67b046c08d63" />
 
 ---
 
