@@ -4,6 +4,15 @@
   /** @type {Record<string, any>} */
   let state = { regions: {}, regionLabels: {} };
 
+  const initialStateEl = document.getElementById('initial-state');
+  if (initialStateEl?.textContent) {
+    try {
+      state = JSON.parse(initialStateEl.textContent);
+    } catch {
+      // Fall back to extension host state message.
+    }
+  }
+
   const persisted = vscode.getState() || { collapsed: {} };
 
   function post(type, payload = {}) {
@@ -328,6 +337,10 @@
       applyRegionUpdate(message.region, message.config);
     }
   });
+
+  if (state.regionLabels && Object.keys(state.regionLabels).length) {
+    render();
+  }
 
   post('ready');
 })();

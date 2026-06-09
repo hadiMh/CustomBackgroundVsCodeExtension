@@ -11,10 +11,8 @@ let panelProvider: BackgroundPanelProvider | undefined;
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const configManager = new ConfigManager(context);
   const imageStorage = new ImageStorage(context);
-  const patchApplier = new PatchApplier(configManager, imageStorage);
+  const patchApplier = new PatchApplier(context, configManager, imageStorage);
   const previewPanel = new PreviewPanel(context, configManager, imageStorage);
-
-  await imageStorage.ensureReady();
 
   panelProvider = new BackgroundPanelProvider(
     context,
@@ -27,9 +25,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       BackgroundPanelProvider.viewType,
-      panelProvider
+      panelProvider,
+      { webviewOptions: { retainContextWhenHidden: true } }
     )
   );
+
+  void imageStorage.ensureReady();
 
   context.subscriptions.push(
     vscode.commands.registerCommand('customBackgroundImages.apply', async () => {

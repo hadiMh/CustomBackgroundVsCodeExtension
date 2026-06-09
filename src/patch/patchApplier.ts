@@ -3,19 +3,22 @@ import * as vscode from 'vscode';
 import { ConfigManager } from '../configManager';
 import { ImageStorage } from '../imageStorage';
 import { CssGenerator } from './cssGenerator';
-import { HtmlPatcher, PatchState } from './htmlPatcher';
+import { HtmlPatcher, PATCH_VERSION, PatchState } from './htmlPatcher';
+
+const APPLIED_PATCH_VERSION_KEY = 'appliedPatchVersion';
 
 export class PatchApplier {
   private readonly patcher = new HtmlPatcher();
 
   constructor(
+    private readonly context: vscode.ExtensionContext,
     private readonly configManager: ConfigManager,
     private readonly imageStorage: ImageStorage
   ) {}
 
   async apply(): Promise<boolean> {
     if (!this.configManager.isEnabled()) {
-      return this.patcher.restore();
+      return this.disable();
     }
 
     const settings = this.configManager.getSettings();
@@ -23,14 +26,22 @@ export class PatchApplier {
     const script = await generator.buildScript();
 
     if (!script.trim()) {
-      return this.patcher.restore();
+      return this.disable();
     }
 
-    return this.patcher.apply(script);
+    const applied = await this.patcher.apply(script);
+    if (applied) {
+      await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, PATCH_VERSION);
+    }
+    return applied;
   }
 
   async disable(): Promise<boolean> {
-    return this.patcher.restore();
+    const restored = await this.patcher.restore();
+    if (restored) {
+      await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, undefined);
+    }
+    return restored;
   }
 
   async needsReapply(): Promise<boolean> {
@@ -38,8 +49,17 @@ export class PatchApplier {
       return false;
     }
 
+    const cachedVersion = this.context.globalState.get<string>(APPLIED_PATCH_VERSION_KEY);
+    if (cachedVersion === PATCH_VERSION) {
+      return false;
+    }
+
     try {
       const state = await this.patcher.getPatchState();
+      if (state === PatchState.Current) {
+        await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, PATCH_VERSION);
+        return false;
+      }
       return state === PatchState.None || state === PatchState.Legacy;
     } catch {
       return false;

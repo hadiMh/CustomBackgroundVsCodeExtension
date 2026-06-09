@@ -4,7 +4,11 @@ import { ConfigManager } from '../configManager';
 import { ImageStorage } from '../imageStorage';
 import { PatchApplier } from '../patch/patchApplier';
 import { PreviewPanel } from '../preview/PreviewPanel';
-import { buildPanelState, buildRegionState } from './buildPanelState';
+import {
+  buildPanelState,
+  buildRegionState,
+  serializePanelStateForHtml
+} from './buildPanelState';
 import { BackgroundRegion, REGION_LABELS, RegionBackgroundConfig } from '../types';
 
 export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
@@ -39,6 +43,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     };
 
     webviewView.webview.html = this.getHtml(webviewView.webview);
+    this.pushState();
 
     webviewView.webview.onDidReceiveMessage(async message => {
       try {
@@ -179,6 +184,9 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     const scriptUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this.context.extensionUri, 'media', 'panel.js')
     );
+    const initialState = serializePanelStateForHtml(
+      buildPanelState(this.configManager, webview, this.context)
+    );
 
     const nonce = getNonce();
 
@@ -207,6 +215,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     </main>
     <p class="note">Preview updates live as you change settings. Apply &amp; Reload patches the real editor (requires one reload).</p>
   </div>
+  <script type="application/json" id="initial-state">${initialState}</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

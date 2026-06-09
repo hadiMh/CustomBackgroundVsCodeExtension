@@ -99,7 +99,7 @@ Window reload  →  backgrounds rendered in real workbench
 1. **Store** — Selected images are copied into the extension’s global storage directory (one file per region selection).
 2. **Configure** — Region settings persist in extension global state (`backgroundSettings`).
 3. **Generate** — A CSS injection script is built for each enabled region, using `vscode-file://` URLs for local image access.
-4. **Patch** — The script is inserted into `workbench.html` inside a versioned HTML comment marker (`custom-background-images@0.1.0`).
+4. **Patch** — The script is inserted into `workbench.html` inside a versioned HTML comment marker (`custom-background-images@1.0.0`).
 5. **Reload** — After reload, injected styles attach background overlays via pseudo-elements (and a DOM mount script for the agent sidebar).
 6. **Restore** — **Disable & Reload**, uninstall, or a legacy re-apply replaces the marker block and removes the patch.
 
@@ -245,7 +245,7 @@ vsce package
 Install locally:
 
 ```bash
-code --install-extension custom-background-images-0.1.0.vsix
+code --install-extension custom-background-images-1.0.0.vsix
 ```
 
 `out/` must be compiled first; `src/` is excluded from the published extension via `.vscodeignore`.

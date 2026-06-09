@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { resolveWorkbenchHtmlPath } from './vscodePaths';
 
 export const PATCH_MARKER = 'custom-background-images';
-export const PATCH_VERSION = '0.1.0';
+export const PATCH_VERSION = '1.0.0';
 
 export enum PatchState {
   None = 'none',
