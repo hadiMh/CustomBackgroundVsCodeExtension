@@ -97,6 +97,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
+    "check": "tsc -p ./ && node check-strip-patches.js",
     "watch": "tsc -watch -p ./",
     "package": "vsce package",
     "vscode:uninstall": "node ./out/uninstall.js"

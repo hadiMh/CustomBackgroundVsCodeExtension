@@ -7,9 +7,10 @@ import * as path from 'path';
 import sudo from '@vscode/sudo-prompt';
 import * as vscode from 'vscode';
 
+import { PATCH_MARKER, stripWorkbenchPatches } from './stripPatches';
 import { resolveWorkbenchHtmlPath } from './vscodePaths';
 
-export const PATCH_MARKER = 'custom-background-images';
+export { PATCH_MARKER };
 export const PATCH_VERSION = '1.0.1';
 
 export enum PatchState {
@@ -75,12 +76,7 @@ export class HtmlPatcher {
   }
 
   private cleanPatches(content: string): string {
-    content = content.replace(/(script-src) 'unsafe-inline'/, '$1');
-    content = content.replace(
-      new RegExp(`<!-- ${PATCH_MARKER}[^>]* -->[\\s\\S]*?<!-- /${PATCH_MARKER} -->\\n?`, 'g'),
-      ''
-    );
-    return content;
+    return stripWorkbenchPatches(content);
   }
 
   private async readFile(): Promise<string> {

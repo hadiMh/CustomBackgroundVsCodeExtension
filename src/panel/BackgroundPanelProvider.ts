@@ -127,7 +127,6 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       enabled: false
     });
     this.pushRegionState(region);
-    await this.syncWorkbenchPatchAndReload();
   }
 
   private async updateRegion(
@@ -139,14 +138,6 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     if (this.previewPanel.isOpen) {
       this.previewPanel.patchRegion(region, patch);
     }
-
-    if (patch.enabled === false || patch.imageFile === undefined) {
-      await this.syncWorkbenchPatchAndReload();
-    }
-  }
-
-  private async syncWorkbenchPatchAndReload(): Promise<void> {
-    await this.patchApplier.applyAndReload();
   }
 
   private pushRegionState(region: BackgroundRegion): void {
@@ -222,7 +213,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     <main class="page-scroll">
       <div id="regions"></div>
     </main>
-    <p class="note">Preview updates live as you change settings. Apply &amp; Reload patches the real editor (requires one reload).</p>
+      <p class="note">Sliders and toggles only save a draft. Preview Layout updates live. Apply &amp; Reload is the only step that patches the real editor.</p>
   </div>
   <script type="application/json" id="initial-state">${initialState}</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
