@@ -1,11 +1,9 @@
 import { createHash, randomUUID } from 'crypto';
 import * as fs from 'fs';
-import { constants as fsConstants } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 
 import sudo from '@vscode/sudo-prompt';
-import * as vscode from 'vscode';
 
 import {
   checksumForPath,
@@ -13,11 +11,16 @@ import {
   withUpdatedChecksum,
   workbenchChecksumKey
 } from './checksum';
-import { PATCH_MARKER, stripWorkbenchPatches } from './stripPatches';
+import {
+  commitFilePair,
+  FileChange,
+  FilePairTransactionOptions,
+  recoverFilePairTransaction
+} from './filePairTransaction';
+import { PATCH_MARKER, PATCH_VERSION, stripWorkbenchPatches } from './stripPatches';
 import { resolveWorkbenchHtmlPath } from './vscodePaths';
 
-export { PATCH_MARKER };
-export const PATCH_VERSION = '1.0.2';
+export { PATCH_MARKER, PATCH_VERSION };
 
 export enum PatchState {
   None = 'none',
@@ -25,13 +28,14 @@ export enum PatchState {
   Current = 'current'
 }
 
-function withIife(source: string): string {
-  return `;(function(){${source}})();`;
+export interface HtmlPatcherOptions {
+  appRoot: string;
+  globalStoragePath?: string;
+  requestElevation?: (message: string) => Promise<boolean>;
 }
 
-interface FileChange {
-  filePath: string;
-  content: string;
+function withIife(source: string): string {
+  return `;(function(){${source}})();`;
 }
 
 interface BackupPaths {
@@ -39,7 +43,7 @@ interface BackupPaths {
   product: string;
 }
 
-function backupKey(appRoot: string, productJson: string): string {
+export function backupKey(appRoot: string, productJson: string): string {
   let product: { version?: unknown; commit?: unknown } = {};
   try {
     product = JSON.parse(productJson);
@@ -53,14 +57,29 @@ function backupKey(appRoot: string, productJson: string): string {
   return `${version}-${commit}-${appHash}`.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
+function buildIdentity(productJson: string): string | undefined {
+  try {
+    const product = JSON.parse(productJson) as {
+      version?: unknown;
+      commit?: unknown;
+    };
+    if (typeof product.version !== 'string' || typeof product.commit !== 'string') {
+      return undefined;
+    }
+    return `${product.version}\0${product.commit}`;
+  } catch {
+    return undefined;
+  }
+}
+
 export class HtmlPatcher {
   private filePath?: string;
 
-  constructor(private readonly context?: vscode.ExtensionContext) {}
+  constructor(private readonly options: HtmlPatcherOptions) {}
 
   private getFilePath(): string {
     if (!this.filePath) {
-      this.filePath = resolveWorkbenchHtmlPath();
+      this.filePath = resolveWorkbenchHtmlPath(this.options.appRoot);
     }
     return this.filePath;
   }
@@ -76,11 +95,8 @@ export class HtmlPatcher {
     return PatchState.None;
   }
 
-  async hasPatch(): Promise<boolean> {
-    return (await this.getPatchState()) !== PatchState.None;
-  }
-
   async hasCurrentChecksum(): Promise<boolean> {
+    await this.recoverCurrentTransaction();
     const htmlPath = this.getFilePath();
     const [htmlContent, productJson] = await Promise.all([
       fs.promises.readFile(htmlPath, 'utf8'),
@@ -88,9 +104,28 @@ export class HtmlPatcher {
     ]);
     const expected = checksumForPath(
       productJson,
-      workbenchChecksumKey(vscode.env.appRoot, htmlPath)
+      workbenchChecksumKey(this.options.appRoot, htmlPath)
     );
     return expected === sha256Base64NoPad(htmlContent);
+  }
+
+  async canRestore(): Promise<boolean> {
+    try {
+      const filePath = this.getFilePath();
+      const productPath = this.getProductPath();
+      const [workbench, product] = await Promise.all([
+        fs.promises.readFile(filePath, 'utf8'),
+        fs.promises.readFile(productPath, 'utf8')
+      ]);
+
+      return (
+        workbench.includes(PATCH_MARKER) &&
+        this.checksumMatches(workbench, product, filePath) &&
+        !!(await this.readBackup(product))
+      );
+    } catch {
+      return false;
+    }
   }
 
   async apply(scriptContent: string): Promise<boolean> {
@@ -115,38 +150,50 @@ export class HtmlPatcher {
     let content = this.cleanPatches(currentWorkbench);
     content = content.replace(/(script-src)/, `$1 'unsafe-inline'`);
     if (!content.includes('</body>')) {
-      throw new Error('Cursor workbench.html has no closing body tag; refusing to patch it.');
+      throw new Error('The editor workbench has no closing body tag; refusing to patch it.');
     }
     content = content.replace('</body>', `${patchBlock}\n</body>`);
 
     const nextProduct = withUpdatedChecksum(
       currentProduct,
-      workbenchChecksumKey(vscode.env.appRoot, filePath),
+      workbenchChecksumKey(this.options.appRoot, filePath),
       sha256Base64NoPad(content)
     );
     if (!nextProduct) {
-      throw new Error('Cursor product.json has no checksum entry for workbench.html.');
+      throw new Error('The editor product metadata has no checksum entry for workbench.html.');
     }
 
     await this.ensureBackup(this.cleanPatches(currentWorkbench), currentWorkbench, currentProduct);
-    const written = await this.writeFiles([
-      { filePath, content },
-      { filePath: productPath, content: nextProduct }
-    ]);
+    const written = await this.writeFiles(
+      [
+        { filePath, content },
+        { filePath: productPath, content: nextProduct }
+      ],
+      () => this.verifyPair(filePath, productPath)
+    );
     if (!written) {
       return false;
-    }
-    if (!(await this.hasCurrentChecksum())) {
-      throw new Error('The workbench checksum could not be verified after writing.');
     }
     return true;
   }
 
-  async restore(): Promise<boolean> {
+  async restore(options: { requireBackup?: boolean } = {}): Promise<boolean> {
     const filePath = this.getFilePath();
     const productPath = this.getProductPath();
     const currentProduct = await this.readProduct();
     const backup = await this.readBackup(currentProduct);
+    const currentWorkbench = await this.readFile();
+
+    if (!(await this.verifyPair(filePath, productPath))) {
+      throw new Error(
+        'The editor workbench contains an unrecognized modification; refusing to restore it.'
+      );
+    }
+
+    if (options.requireBackup && !backup) {
+      throw new Error('A valid background backup was not found; refusing to restore.');
+    }
+
     let content: string;
     let product: string;
 
@@ -154,38 +201,42 @@ export class HtmlPatcher {
       content = backup.workbench;
       const originalChecksum = checksumForPath(
         backup.product,
-        workbenchChecksumKey(vscode.env.appRoot, filePath)
+        workbenchChecksumKey(this.options.appRoot, filePath)
       );
       if (!originalChecksum) {
         throw new Error('The background backup has no workbench checksum.');
       }
-      product = withUpdatedChecksum(
+      const restoredProduct = withUpdatedChecksum(
         currentProduct,
-        workbenchChecksumKey(vscode.env.appRoot, filePath),
+        workbenchChecksumKey(this.options.appRoot, filePath),
         originalChecksum
-      ) ?? backup.product;
+      );
+      if (!restoredProduct) {
+        throw new Error('The current product metadata has no workbench checksum.');
+      }
+      product = restoredProduct;
     } else {
-      content = this.cleanPatches(await this.readFile());
+      content = this.cleanPatches(currentWorkbench);
       const nextProduct = withUpdatedChecksum(
         currentProduct,
-        workbenchChecksumKey(vscode.env.appRoot, filePath),
+        workbenchChecksumKey(this.options.appRoot, filePath),
         sha256Base64NoPad(content)
       );
       if (!nextProduct) {
-        throw new Error('Cursor product.json has no checksum entry for workbench.html.');
+        throw new Error('The editor product metadata has no checksum entry for workbench.html.');
       }
       product = nextProduct;
     }
 
-    const written = await this.writeFiles([
-      { filePath, content },
-      { filePath: productPath, content: product }
-    ]);
+    const written = await this.writeFiles(
+      [
+        { filePath, content },
+        { filePath: productPath, content: product }
+      ],
+      () => this.verifyPair(filePath, productPath)
+    );
     if (!written) {
       return false;
-    }
-    if (!(await this.hasCurrentChecksum())) {
-      throw new Error('The restored workbench checksum could not be verified.');
     }
     return true;
   }
@@ -195,34 +246,40 @@ export class HtmlPatcher {
   }
 
   private async readFile(): Promise<string> {
+    await this.recoverCurrentTransaction();
     return fs.promises.readFile(this.getFilePath(), 'utf8');
   }
 
   private getProductPath(): string {
-    return path.join(vscode.env.appRoot, 'product.json');
+    return path.join(this.options.appRoot, 'product.json');
   }
 
-  private readProduct(): Promise<string> {
+  private async readProduct(): Promise<string> {
+    await this.recoverCurrentTransaction();
     return fs.promises.readFile(this.getProductPath(), 'utf8');
   }
 
-  private checksumMatches(htmlContent: string, productJson: string): boolean {
+  private checksumMatches(
+    htmlContent: string,
+    productJson: string,
+    htmlPath: string = this.getFilePath()
+  ): boolean {
     const expected = checksumForPath(
       productJson,
-      workbenchChecksumKey(vscode.env.appRoot, this.getFilePath())
+      workbenchChecksumKey(this.options.appRoot, htmlPath)
     );
     return expected === sha256Base64NoPad(htmlContent);
   }
 
   private getBackupPaths(productJson: string): BackupPaths | undefined {
-    if (!this.context) {
+    if (!this.options.globalStoragePath) {
       return undefined;
     }
 
     const directory = path.join(
-      this.context.globalStorageUri.fsPath,
+      this.options.globalStoragePath,
       'backups',
-      backupKey(vscode.env.appRoot, productJson)
+      backupKey(this.options.appRoot, productJson)
     );
     return {
       workbench: path.join(directory, 'workbench.html'),
@@ -247,14 +304,17 @@ export class HtmlPatcher {
       await this.readBackup(productJson);
       return;
     }
+    if (workbenchExists || productExists) {
+      throw new Error('The background backup is incomplete; refusing to overwrite it.');
+    }
 
-    const checksumKey = workbenchChecksumKey(vscode.env.appRoot, this.getFilePath());
+    const checksumKey = workbenchChecksumKey(this.options.appRoot, this.getFilePath());
     const expected = checksumForPath(productJson, checksumKey);
     const currentHash = sha256Base64NoPad(currentWorkbench);
     const baseHash = sha256Base64NoPad(baseWorkbench);
     if (expected !== currentHash && expected !== baseHash) {
       throw new Error(
-        'workbench.html already contains an unrecognized modification; restore or reinstall Cursor first.'
+        'The editor workbench already contains an unrecognized modification; restore or reinstall the editor first.'
       );
     }
 
@@ -266,16 +326,20 @@ export class HtmlPatcher {
         baseHash
       );
       if (!nextBackupProduct) {
-        throw new Error('Cursor product.json has no checksum entry for workbench.html.');
+        throw new Error('The editor product metadata has no checksum entry for workbench.html.');
       }
       backupProduct = nextBackupProduct;
     }
 
-    if (!workbenchExists) {
-      await fs.promises.writeFile(paths.workbench, baseWorkbench, 'utf8');
-    }
-    if (!productExists) {
-      await fs.promises.writeFile(paths.product, backupProduct, 'utf8');
+    const written = await this.writeFiles(
+      [
+        { filePath: paths.workbench, content: baseWorkbench },
+        { filePath: paths.product, content: backupProduct }
+      ],
+      async () => this.checksumMatches(baseWorkbench, backupProduct)
+    );
+    if (!written) {
+      throw new Error('The background backup could not be created.');
     }
   }
 
@@ -299,88 +363,151 @@ export class HtmlPatcher {
       fs.promises.readFile(paths.workbench, 'utf8'),
       fs.promises.readFile(paths.product, 'utf8')
     ]);
+    if (workbench.includes(PATCH_MARKER)) {
+      throw new Error('The background backup still contains an extension patch.');
+    }
+    if (buildIdentity(productJson) !== buildIdentity(product)) {
+      throw new Error('The background backup belongs to a different editor build.');
+    }
     if (!this.checksumMatches(workbench, product)) {
       throw new Error('The background backup checksum is invalid; refusing to restore it.');
     }
     return { workbench, product };
   }
 
-  private async writeFiles(changes: FileChange[]): Promise<boolean> {
-    const originals = await Promise.all(
-      changes.map(async change => ({
-        ...change,
-        original: await fs.promises.readFile(change.filePath, 'utf8')
-      }))
+  private async writeFiles(
+    changes: FileChange[],
+    verify: () => Promise<boolean>
+  ): Promise<boolean> {
+    const expectedFilePaths = changes.map(change => change.filePath);
+    const journalPath = this.getJournalPath(expectedFilePaths);
+    if (!journalPath) {
+      throw new Error('Transaction storage is unavailable; refusing to update editor files.');
+    }
+
+    const options: FilePairTransactionOptions = {
+      journalPath,
+      expectedFilePaths,
+      requestElevation: this.options.requestElevation,
+      writeElevated: changes => this.writeElevated(changes),
+      removeElevated: filePaths => this.removeElevated(filePaths),
+      verify
+    };
+    return commitFilePair(changes, options);
+  }
+
+  private getJournalPath(filePaths: readonly string[]): string | undefined {
+    if (!this.options.globalStoragePath) {
+      return undefined;
+    }
+
+    const key = createHash('sha256')
+      .update(filePaths.map(filePath => path.resolve(filePath)).sort().join('\0'))
+      .digest('hex')
+      .slice(0, 16);
+    return path.join(this.options.globalStoragePath, 'transactions', `${key}.json`);
+  }
+
+  private async recoverCurrentTransaction(): Promise<void> {
+    const filePath = this.getFilePath();
+    const productPath = this.getProductPath();
+    const journalPath = this.getJournalPath([filePath, productPath]);
+    if (!journalPath) {
+      return;
+    }
+
+    await recoverFilePairTransaction({
+      journalPath,
+      expectedFilePaths: [filePath, productPath],
+      requestElevation: this.options.requestElevation,
+      writeElevated: changes => this.writeElevated(changes),
+      removeElevated: filePaths => this.removeElevated(filePaths),
+      verify: () => this.verifyPair(filePath, productPath)
+    });
+  }
+
+  private async verifyPair(filePath: string, productPath: string): Promise<boolean> {
+    const [htmlContent, productJson] = await Promise.all([
+      fs.promises.readFile(filePath, 'utf8'),
+      fs.promises.readFile(productPath, 'utf8')
+    ]);
+    return this.checksumMatches(htmlContent, productJson, filePath);
+  }
+
+  private async writeElevated(changes: FileChange[]): Promise<void> {
+    const temporaryDirectory = await fs.promises.mkdtemp(
+      path.join(tmpdir(), `custom-background-images-${randomUUID()}-`)
     );
+    const temporary: Array<{ tempFile: string; filePath: string }> = [];
 
     try {
-      for (const change of changes) {
-        await fs.promises.access(change.filePath, fsConstants.W_OK);
-      }
-      for (const change of changes) {
-        await fs.promises.writeFile(change.filePath, change.content, 'utf8');
-      }
-      return true;
-    } catch (error) {
-      await Promise.all(
-        originals.map(async original => {
-          try {
-            await fs.promises.writeFile(original.filePath, original.original, 'utf8');
-          } catch {
-            // Best-effort rollback before asking for elevated permission.
-          }
-        })
-      );
-
-      const message = error instanceof Error ? error.message : String(error);
-      const retry = 'Retry with Admin/Sudo';
-      const choice = await vscode.window.showErrorMessage(
-        `Could not update Cursor files: ${message}`,
-        retry
-      );
-      if (choice !== retry) {
-        return false;
-      }
-
-      const temporary: Array<{ tempFile: string; filePath: string }> = [];
-      try {
-        for (const change of changes) {
-          const tempFile = path.join(
-            tmpdir(),
-            `custom-background-images-${randomUUID()}${path.extname(change.filePath)}`
-          );
-          await fs.promises.writeFile(tempFile, change.content, 'utf8');
-          temporary.push({ tempFile, filePath: change.filePath });
-        }
-
-        const command =
-          process.platform === 'win32'
-            ? temporary
-                .map(({ tempFile, filePath }) => `copy /Y "${tempFile}" "${filePath}"`)
-                .join(' && ')
-            : temporary
-                .map(({ tempFile, filePath }) => `cp -f "${tempFile}" "${filePath}"`)
-                .join(' && ');
-
-        await new Promise<void>((resolve, reject) => {
-          sudo.exec(command, { name: 'Custom Background Images' }, err => {
-            if (err) {
-              reject(err);
-            } else {
-              resolve();
-            }
-          });
-        });
-        return true;
-      } catch (sudoError) {
-        const sudoMessage = sudoError instanceof Error ? sudoError.message : String(sudoError);
-        await vscode.window.showErrorMessage(sudoMessage);
-        return false;
-      } finally {
-        await Promise.all(
-          temporary.map(({ tempFile }) => fs.promises.rm(tempFile, { force: true }))
+      for (const [index, change] of changes.entries()) {
+        const tempFile = path.join(
+          temporaryDirectory,
+          `${index}${path.extname(change.filePath)}`
         );
+        await fs.promises.writeFile(tempFile, change.content, 'utf8');
+        temporary.push({ tempFile, filePath: change.filePath });
       }
+
+      const command =
+        process.platform === 'win32'
+          ? temporary
+              .map(
+                ({ tempFile, filePath }) =>
+                  `copy /Y ${shellQuote(tempFile)} ${shellQuote(filePath)}`
+              )
+              .join(' && ')
+          : temporary
+              .map(
+                ({ tempFile, filePath }) =>
+                  `cp -f ${shellQuote(tempFile)} ${shellQuote(filePath)}`
+              )
+              .join(' && ');
+
+      await new Promise<void>((resolve, reject) => {
+        sudo.exec(command, { name: 'Custom Background Images' }, error => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
+      });
+    } finally {
+      await fs.promises.rm(temporaryDirectory, { recursive: true, force: true });
     }
   }
+
+  private async removeElevated(filePaths: string[]): Promise<void> {
+    if (filePaths.length === 0) {
+      return;
+    }
+
+    const command =
+      process.platform === 'win32'
+        ? filePaths
+            .map(filePath => `del /F /Q ${shellQuote(filePath)}`)
+            .join(' && ')
+        : filePaths
+            .map(filePath => `rm -f ${shellQuote(filePath)}`)
+            .join(' && ');
+
+    await new Promise<void>((resolve, reject) => {
+      sudo.exec(command, { name: 'Custom Background Images' }, error => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      });
+    });
+  }
+}
+
+function shellQuote(value: string): string {
+  if (process.platform === 'win32') {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return `'${value.replace(/'/g, "'\\''")}'`;
 }

@@ -35,6 +35,7 @@
 
     target.style.filter = filterValue;
     target.style.webkitFilter = filterValue;
+    target.style.willChange = filterValue === 'none' ? '' : 'filter';
 
     if (blur > 0) {
       target.style.transform = 'scale(1.12)';
@@ -61,7 +62,7 @@
     }
 
     img.style.objectFit =
-      config.size === 'contain' ? 'contain' : config.size === 'auto' ? 'auto' : 'cover';
+      config.size === 'contain' ? 'contain' : config.size === 'auto' ? 'none' : 'cover';
     img.style.objectPosition = config.position;
     img.style.opacity = String(config.opacity);
     applyBgEffects(img, config);
@@ -110,16 +111,23 @@
   function render() {
     Object.keys(state.regionLabels).forEach(region => {
       const config = state.regions[region];
-      applyRegion(region, config, state.regionLabels[region]);
+      if (config) {
+        applyRegion(region, config, state.regionLabels[region]);
+      }
     });
   }
 
   window.addEventListener('message', event => {
     const message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
 
     if (message.type === 'state') {
-      state = message.payload;
-      render();
+      if (isPreviewState(message.payload)) {
+        state = message.payload;
+        render();
+      }
       return;
     }
 
@@ -135,10 +143,24 @@
 
     if (message.type === 'regionUpdate') {
       const { region, config } = message;
+      if (!state.regions[region]) {
+        return;
+      }
       state.regions[region] = { ...state.regions[region], ...config };
       applyRegion(region, state.regions[region], state.regionLabels[region]);
     }
   });
 
   vscode.postMessage({ type: 'ready' });
+
+  function isPreviewState(value) {
+    return (
+      value &&
+      typeof value === 'object' &&
+      value.regions &&
+      typeof value.regions === 'object' &&
+      value.regionLabels &&
+      typeof value.regionLabels === 'object'
+    );
+  }
 })();

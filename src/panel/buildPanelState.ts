@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 
 import { ConfigManager } from '../configManager';
+import { resolveImagePath } from '../imagePaths';
 import {
   BACKGROUND_REGIONS,
   BackgroundRegion,
@@ -9,7 +10,7 @@ import {
 } from '../types';
 
 export interface WebviewRegionState extends RegionBackgroundConfig {
-  previewImageUri?: string;
+  previewImageUri: string | undefined;
 }
 
 export interface PanelStatePayload {
@@ -24,9 +25,12 @@ export function buildRegionState(
   context: vscode.ExtensionContext
 ): WebviewRegionState {
   const config = configManager.getSettings()[region];
+  const imagesDir = vscode.Uri.joinPath(context.globalStorageUri, 'images');
   const previewImageUri = config.imageFile
     ? webview
-        .asWebviewUri(vscode.Uri.joinPath(context.globalStorageUri, 'images', config.imageFile))
+        .asWebviewUri(
+          vscode.Uri.file(resolveImagePath(imagesDir.fsPath, config.imageFile))
+        )
         .toString()
     : undefined;
 

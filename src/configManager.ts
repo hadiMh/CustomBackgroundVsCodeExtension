@@ -1,6 +1,14 @@
 import * as vscode from 'vscode';
 
-import { BackgroundRegion, BackgroundSettings, createDefaultSettings } from './types';
+import { isSafeImageFileName } from './imagePaths';
+import {
+  BACKGROUND_REGIONS,
+  BackgroundRegion,
+  BackgroundSettings,
+  normalizeRegionConfig,
+  normalizeSettings,
+  parseRegionPatch
+} from './types';
 
 const STORAGE_KEY = 'backgroundSettings';
 
@@ -8,31 +16,53 @@ export class ConfigManager {
   constructor(private readonly context: vscode.ExtensionContext) {}
 
   getSettings(): BackgroundSettings {
-    const stored = this.context.globalState.get<BackgroundSettings>(STORAGE_KEY);
-    if (!stored) {
-      return createDefaultSettings();
+    const settings = normalizeSettings(this.context.globalState.get<unknown>(STORAGE_KEY));
+
+    for (const region of BACKGROUND_REGIONS) {
+      const imageFile = settings[region].imageFile;
+      if (imageFile && !isSafeImageFileName(imageFile)) {
+        settings[region].imageFile = undefined;
+      }
     }
 
-    return {
-      ...createDefaultSettings(),
-      ...stored,
-      editor: { ...createDefaultSettings().editor, ...stored.editor },
-      sidebar: { ...createDefaultSettings().sidebar, ...stored.sidebar },
-      panel: { ...createDefaultSettings().panel, ...stored.panel },
-      auxiliarybar: { ...createDefaultSettings().auxiliarybar, ...stored.auxiliarybar }
-    };
+    return settings;
   }
 
   async updateRegion(
     region: BackgroundRegion,
     patch: Partial<BackgroundSettings[BackgroundRegion]>
   ): Promise<BackgroundSettings> {
+    if (!BACKGROUND_REGIONS.includes(region)) {
+      throw new Error('Invalid background region.');
+    }
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new Error('Invalid region update.');
+    }
+
+    const patchRecord = patch as Record<string, unknown>;
+    const hasImageFile = Object.prototype.hasOwnProperty.call(patchRecord, 'imageFile');
+    const imageFile = patchRecord.imageFile;
+    const editablePatch = { ...patchRecord };
+    delete editablePatch.imageFile;
+    const validatedPatch = parseRegionPatch(editablePatch);
+
+    if (
+      hasImageFile &&
+      imageFile !== undefined &&
+      !isSafeImageFileName(imageFile)
+    ) {
+      throw new Error('Invalid image file name.');
+    }
+
     const current = this.getSettings();
     const next: BackgroundSettings = {
       ...current,
       [region]: {
-        ...current[region],
-        ...patch
+        ...normalizeRegionConfig({
+          ...current[region],
+          ...validatedPatch,
+          ...(hasImageFile ? { imageFile } : {})
+        })
       }
     };
 
@@ -40,11 +70,10 @@ export class ConfigManager {
     return next;
   }
 
-  async replaceSettings(settings: BackgroundSettings): Promise<void> {
-    await this.context.globalState.update(STORAGE_KEY, settings);
-  }
-
   isEnabled(): boolean {
-    return vscode.workspace.getConfiguration('customBackgroundImages').get<boolean>('enabled', true);
+    const enabled = vscode.workspace
+      .getConfiguration('customBackgroundImages')
+      .get<unknown>('enabled', true);
+    return typeof enabled === 'boolean' ? enabled : true;
   }
 }

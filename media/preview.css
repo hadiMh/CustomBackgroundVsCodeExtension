@@ -98,7 +98,6 @@ body {
   height: 100%;
   pointer-events: none;
   transform-origin: center;
-  will-change: filter;
 }
 
 .sim-region__content {
@@ -237,4 +236,13 @@ body {
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

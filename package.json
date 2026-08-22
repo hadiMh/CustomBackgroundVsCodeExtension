@@ -1,8 +1,8 @@
 {
   "name": "custom-background-images",
   "displayName": "Custom Background Images",
-  "description": "Add custom background images to the VS Code and Cursor workbench — editor, sidebar, bottom panel, and agent sidebar.",
-  "version": "1.0.2",
+  "description": "Add custom background images to the VS Code and Cursor workbench — editor, sidebar, bottom panel, and auxiliary/agent sidebar.",
+  "version": "1.0.3",
   "icon": "media/icon.png",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -30,13 +30,6 @@
   ],
   "categories": [
     "Other"
-  ],
-  "activationEvents": [
-    "onView:customBackgroundImages.settings",
-    "onCommand:customBackgroundImages.apply",
-    "onCommand:customBackgroundImages.disable",
-    "onCommand:customBackgroundImages.openPanel",
-    "onCommand:customBackgroundImages.preview"
   ],
   "extensionKind": [
     "ui"
@@ -97,7 +90,8 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
-    "check": "tsc -p ./ && node check-strip-patches.js",
+    "test": "npm run compile && node --test test/index.test.js",
+    "check": "npm run test",
     "watch": "tsc -watch -p ./",
     "package": "vsce package",
     "vscode:uninstall": "node ./out/uninstall.js"

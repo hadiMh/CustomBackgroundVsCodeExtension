@@ -1,18 +1,17 @@
-import * as crypto from 'crypto';
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 
 import * as vscode from 'vscode';
 
-import { BackgroundRegion } from './types';
-
-const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg']);
+import { resolveImagePath, SUPPORTED_IMAGE_EXTENSIONS, isSafeImageFileName } from './imagePaths';
+import { BACKGROUND_REGIONS, BackgroundRegion, BackgroundSettings } from './types';
 
 export class ImageStorage {
   private readonly imagesDir: string;
 
-  constructor(private readonly context: vscode.ExtensionContext) {
+  constructor(context: vscode.ExtensionContext) {
     this.imagesDir = path.join(context.globalStorageUri.fsPath, 'images');
   }
 
@@ -20,16 +19,12 @@ export class ImageStorage {
     await fs.promises.mkdir(this.imagesDir, { recursive: true });
   }
 
-  getImagesDir(): string {
-    return this.imagesDir;
-  }
-
   getAbsolutePath(imageFile: string): string {
-    return path.join(this.imagesDir, imageFile);
+    return resolveImagePath(this.imagesDir, imageFile);
   }
 
-  toVscodeFileUrl(absolutePath: string): string {
-    const fileUrl = pathToFileURL(absolutePath).href;
+  toVscodeFileUrl(imageFile: string): string {
+    const fileUrl = pathToFileURL(this.getAbsolutePath(imageFile)).href;
     return vscode.Uri.parse(fileUrl.replace('file://', 'vscode-file://vscode-app')).toString();
   }
 
@@ -39,13 +34,16 @@ export class ImageStorage {
   ): Promise<string> {
     await this.ensureReady();
 
+    if (!BACKGROUND_REGIONS.includes(region)) {
+      throw new Error('Invalid background region.');
+    }
+
     const ext = path.extname(sourcePath).toLowerCase();
-    if (!IMAGE_EXTENSIONS.has(ext)) {
+    if (!SUPPORTED_IMAGE_EXTENSIONS.includes(ext)) {
       throw new Error(`Unsupported image type: ${ext || 'unknown'}`);
     }
 
-    const hash = crypto.createHash('md5').update(sourcePath).digest('hex').slice(0, 8);
-    const fileName = `${region}-${Date.now()}-${hash}${ext}`;
+    const fileName = `${region}-${randomUUID()}${ext}`;
     const destPath = path.join(this.imagesDir, fileName);
 
     await fs.promises.copyFile(sourcePath, destPath);
@@ -60,7 +58,29 @@ export class ImageStorage {
     const absolutePath = this.getAbsolutePath(imageFile);
     try {
       await fs.promises.unlink(absolutePath);
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return;
+      }
+      throw error;
     }
+  }
+
+  async removeUnusedImages(settings: BackgroundSettings): Promise<void> {
+    await this.ensureReady();
+
+    const referenced = new Set(
+      BACKGROUND_REGIONS
+        .map(region => settings[region].imageFile)
+        .filter((imageFile): imageFile is string => isSafeImageFileName(imageFile))
+    );
+
+    const entries = await fs.promises.readdir(this.imagesDir, { withFileTypes: true });
+    await Promise.all(
+      entries
+        .filter(entry => entry.isFile() && isSafeImageFileName(entry.name))
+        .filter(entry => !referenced.has(entry.name))
+        .map(entry => this.removeImage(entry.name))
+    );
   }
 }
