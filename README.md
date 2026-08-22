@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases">
-    <img alt="Version 1.0.3" src="https://img.shields.io/badge/version-1.0.3-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" />
+    <img alt="Version 1.0.4" src="https://img.shields.io/badge/version-1.0.4-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" />
   </a>
   &nbsp;
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues">
@@ -45,7 +45,7 @@
   <img width="1100" height="720" alt="Custom Background Images — live preview and apply workflow" src="https://github.com/user-attachments/assets/30de31ec-f131-4ee2-b08c-67b046c08d63" />
 </p>
 
-> **Custom Background Images** lets you personalize the VS Code and Cursor workbench with your own photos — tune **opacity**, **blur**, **brightness**, and **grayscale** per region, **preview the full layout** before committing, then **apply with one reload**.
+> **Custom Background Images** lets you personalize the VS Code and Cursor workbench with your own photos — tune **opacity**, **blur**, **brightness**, and **grayscale** per region, **preview the full layout** before committing, then **apply with one restart**.
 
 [Key features](#key-features) · [Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Commands](#commands) · [Development](#development) · [License](#license) · [Feedback](#feedback)
 
@@ -53,7 +53,7 @@
 
 ## Key features
 
-Most background extensions ask you to edit `settings.json`, guess your values, and **reload the entire editor** just to see if it looks right. Custom Background Images is built around **see first, apply when ready**.
+Most background extensions ask you to edit `settings.json`, guess your values, and **restart the entire editor** just to see if it looks right. Custom Background Images is built around **see first, apply when ready**.
 
 | | |
 |:---:|:---|
@@ -64,8 +64,8 @@ Most background extensions ask you to edit `settings.json`, guess your values, a
 | 🧭 **Visual sidebar panel** | Choose images, move sliders, and toggle regions from a dedicated activity-bar UI — no manual JSON editing |
 | 🖥️ **Full workbench preview** | Open **Preview Layout** for a simulated editor that updates in real time before you commit |
 | 🤖 **Cursor agent sidebar** | First-class support for Cursor’s agent / unified sidebar, including glass-surface transparency |
-| ⚡ **One reload to apply** | Happy with the preview? Click **Apply & Reload** once — sliders and toggles stay in draft until you explicitly apply them |
-| 🔄 **Safe disable & restore** | **Disable & Reload** or uninstall removes the patch and restores your original `workbench.html` when its state is known |
+| ⚡ **One restart to apply** | Happy with the preview? Click **Apply & Restart** once — sliders and toggles stay in draft until you explicitly apply them |
+| 🔄 **Safe disable & restore** | **Disable & Restart** or uninstall removes the patch and restores your original `workbench.html` when its state is known |
 
 <p align="center">
   <img width="3554" height="2390" alt="Custom Background Images — workbench with per-region backgrounds" src="https://github.com/user-attachments/assets/84eb38c2-75b1-4e1d-b10c-1df3e60c9d36" />
@@ -73,15 +73,17 @@ Most background extensions ask you to edit `settings.json`, guess your values, a
 
 ---
 
-## Improvements in 1.0.3
+## Improvements in 1.0.4
 
-This release includes the fixes made for the two reported issues and safer
-VS Code/Cursor desktop integration:
+This release fixes stale image references, Cursor webview image loading, and the
+live preview refresh path, while keeping the VS Code/Cursor desktop integration
+safe:
 
-- **No reload while tuning** — changing opacity, blur, size, brightness,
+- **No restart while tuning** — changing opacity, blur, size, brightness,
   grayscale, or region toggles only updates the draft and live preview.
-  **Apply & Reload** and **Disable & Reload** are the only actions that modify
-  the real workbench.
+  **Apply & Restart** and **Disable & Restart** are the only actions that modify
+  the real workbench. Cursor must restart because its integrity checksum is
+  loaded by the main process at startup.
 - **No stacked patches** — applying settings repeatedly replaces the previous
   versioned patch instead of appending another copy to `workbench.html`.
 - **Cursor integrity warning resolved** — the extension now updates the exact
@@ -91,6 +93,14 @@ VS Code/Cursor desktop integration:
 - **Recoverable patching** — `workbench.html` and `product.json` are staged as
   one logical pair, verified against the final checksum, and recovered from a
   journal after an interrupted operation.
+- **Stale image recovery** — missing or deleted image files are ignored instead
+  of producing broken preview links or broken workbench CSS. The settings panel
+  shows the region as empty so a new image can be selected.
+- **Reliable preview refresh** — the preview rebuilds its complete state after
+  an image is added or removed, keeping the webview URL in sync with storage.
+- **Cursor-safe image previews** — copied images use an explicit local file
+  resource root, so the settings card and full layout preview render correctly
+  in Cursor and VS Code.
 - **Fail-closed restore** — restore requires a complete, checksum-valid backup
   for the current editor build. Ambiguous or unknown file states are left
   untouched and reported instead of being overwritten.
@@ -107,7 +117,7 @@ matches a known state, patching and restoring stop without overwriting it.
 - **Rich per-region controls** — Opacity, blur, brightness, grayscale, background size (`cover` / `contain` / `auto`), and position presets.
 - **Live layout preview** — Open a simulated workbench that updates in real time as you adjust sliders in the sidebar.
 - **Sidebar settings panel** — Pick images, toggle regions, and manage all options from a dedicated activity-bar view.
-- **Safe apply workflow** — Preview first, then **Apply & Reload** when you are happy with the result.
+- **Safe apply workflow** — Preview first, then **Apply & Restart** when you are happy with the result.
 - **One-click disable** — Remove injected styles and restore the original workbench on disable or uninstall when the file pair passes its integrity checks.
 - **Cursor agent support** — Dedicated handling for the unified agent sidebar, including glass-surface transparency overrides.
 - **Elevated write fallback** — If the workbench file is not writable, the extension offers an admin / sudo retry path.
@@ -154,24 +164,24 @@ cursor --install-extension HadiHajihosseini.custom-background-images
 
 #### 3. Install from a release (.vsix)
 
-1. Download the latest `custom-background-images-1.0.3.vsix` from [Releases](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases).
+1. Download the latest `custom-background-images-1.0.4.vsix` from [Releases](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases).
 2. Install the file:
 
 **VS Code:**
 
 ```bash
-code --install-extension /path/to/custom-background-images-1.0.3.vsix
+code --install-extension /path/to/custom-background-images-1.0.4.vsix
 ```
 
 **Cursor:**
 
 ```bash
-cursor --install-extension /path/to/custom-background-images-1.0.3.vsix
+cursor --install-extension /path/to/custom-background-images-1.0.4.vsix
 ```
 
 You can also open the Extensions view, choose **Install from VSIX…**, and select the downloaded file.
 
-3. Reload the window when prompted.
+3. Restart the editor when prompted.
 
 ### Configure your backgrounds
 
@@ -181,9 +191,9 @@ You can also open the Extensions view, choose **Install from VSIX…**, and sele
    - Adjust **Opacity**, **Blur**, **Brightness**, and other sliders.
    - Toggle **Enabled** for that region.
 3. Click **Preview Layout** to see a live mock of the full workbench.
-4. When ready, click **Apply & Reload** to patch the editor and reload the window.
+4. When ready, click **Apply & Restart** to patch the editor and restart Cursor.
 
-On first launch, if a patch is needed, you may see a prompt: **Apply and Reload** or **Later**.
+On first launch, if a patch is needed, you may see a prompt: **Apply and Restart** or **Later**.
 
 If apply fails due to permissions, choose **Retry with Admin/Sudo** when prompted.
 
@@ -202,16 +212,16 @@ Original workbench files backed up
         ↓
 workbench.html patched + product.json checksum synchronized
         ↓
-Window reload  →  backgrounds rendered in real workbench
+Cursor restart  →  backgrounds rendered in real workbench
 ```
 
 1. **Store** — Selected images are copied into the extension’s global storage directory (one file per region selection).
 2. **Configure** — Region settings persist in extension global state (`backgroundSettings`).
 3. **Generate** — A CSS injection script is built for each enabled region, using `vscode-file://` URLs for local image access.
 4. **Protect** — Before modifying an editor build, the original `workbench.html` and `product.json` are backed up.
-5. **Patch and verify** — The script is inserted into `workbench.html` inside a versioned HTML comment marker (`custom-background-images@1.0.3`), the matching checksum is written to `product.json`, and the paired files are committed and verified.
-6. **Reload** — After reload, injected styles attach background overlays via pseudo-elements (and a DOM mount script for the agent sidebar).
-7. **Restore** — **Disable & Reload** or uninstall strips the marker block. A legacy re-apply replaces it with the current patch version, and restore refuses to overwrite an unknown file state.
+5. **Patch and verify** — The script is inserted into `workbench.html` inside a versioned HTML comment marker (`custom-background-images@1.0.4`), the matching checksum is written to `product.json`, and the paired files are committed and verified.
+6. **Restart** — After restart, injected styles attach background overlays via pseudo-elements (and a DOM mount script for the agent sidebar).
+7. **Restore** — **Disable & Restart** or uninstall strips the marker block. A legacy re-apply replaces it with the current patch version, and restore refuses to overwrite an unknown file state.
 
 ### Auxiliary Bar / agent sidebar
 
@@ -255,8 +265,8 @@ Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and search for **Custo
 |---------|-------------|
 | **Custom Background: Open Background Settings** | Focus the Custom Background sidebar view |
 | **Custom Background: Preview Background Layout** | Open the live layout preview panel |
-| **Custom Background: Apply Custom Backgrounds** | Generate CSS, patch workbench, and reload |
-| **Custom Background: Disable Custom Backgrounds** | Remove the patch and reload |
+| **Custom Background: Apply Custom Backgrounds** | Generate CSS, patch workbench, and restart |
+| **Custom Background: Disable Custom Backgrounds** | Remove the patch and restart |
 
 ---
 
@@ -318,6 +328,10 @@ CustomBackgroundVsCodeExtension/
 │       ├── cssGenerator.ts   # CSS and agent mount script
 │       └── vscodePaths.ts    # Resolve workbench.html path
 ├── test/                     # Built-in Node.js tests
+├── .vscode/                  # Development launch and explicit tasks
+│   ├── launch.json
+│   ├── settings.json
+│   └── tasks.json
 ├── package.json
 ├── tsconfig.json
 └── .vscodeignore
@@ -344,6 +358,11 @@ npm run compile
 
 Press **F5** in VS Code or Cursor to launch an **Extension Development Host** with this folder as `extensionDevelopmentPath`.
 
+This repository disables Cursor's automatic task detection because Cursor can
+report a false NPM parse error for a valid `package.json`. The compile task is
+defined explicitly in `.vscode/tasks.json`, so the F5 workflow remains
+available.
+
 ### Scripts
 
 | Script | Description |
@@ -366,7 +385,7 @@ vsce package
 Install locally:
 
 ```bash
-code --install-extension custom-background-images-1.0.3.vsix
+code --install-extension custom-background-images-1.0.4.vsix
 ```
 
 `out/` must be compiled first; `src/`, `test/`, and CI files are excluded from the published extension via `.vscodeignore`.
@@ -379,7 +398,7 @@ code --install-extension custom-background-images-1.0.3.vsix
 
 This extension modifies your editor installation’s `workbench.html` file. That is how backgrounds persist across sessions inside the real workbench DOM.
 
-- Always use **Disable & Reload** or uninstall the extension to restore the original file. Unknown modifications stop the operation instead of being overwritten.
+- Always use **Disable & Restart** or uninstall the extension to restore the original file. Unknown modifications stop the operation instead of being overwritten.
 - The patch is wrapped in a versioned marker so re-apply and uninstall can identify legacy versions.
 - Patch and restore writes use a journal so an interrupted update can be recovered safely.
 - Patching may require administrator privileges on some systems.

@@ -121,31 +121,31 @@ export class PatchApplier {
     }
 
     const choice = await vscode.window.showInformationMessage(
-      'Custom Background Images is ready. Apply changes and reload?',
-      'Apply and Reload',
+      'Custom Background Images is ready. Apply changes and restart Cursor?',
+      'Apply and Restart',
       'Later'
     );
 
-    if (choice === 'Apply and Reload') {
-      await this.applyAndReload();
+    if (choice === 'Apply and Restart') {
+      await this.applyAndRestart();
     }
   }
 
-  async applyAndReload(): Promise<void> {
-    await this.reloadAfter(
+  async applyAndRestart(): Promise<void> {
+    await this.restartAfter(
       () => this.apply(),
       'Failed to apply background images. You may need to run the editor with admin privileges.'
     );
   }
 
-  async disableAndReload(): Promise<void> {
-    await this.reloadAfter(
+  async disableAndRestart(): Promise<void> {
+    await this.restartAfter(
       () => this.disable(),
       'Failed to disable background images. The editor files were not changed.'
     );
   }
 
-  private async reloadAfter(
+  private async restartAfter(
     operation: () => Promise<boolean>,
     failureMessage: string
   ): Promise<void> {
@@ -156,7 +156,7 @@ export class PatchApplier {
         return;
       }
 
-      await vscode.commands.executeCommand('workbench.action.reloadWindow');
+      await vscode.commands.executeCommand('workbench.action.quit');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       void vscode.window.showErrorMessage(`Custom Background Images: ${message}`);

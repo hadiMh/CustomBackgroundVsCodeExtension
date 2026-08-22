@@ -23,6 +23,18 @@ export class ImageStorage {
     return resolveImagePath(this.imagesDir, imageFile);
   }
 
+  hasImage(imageFile?: string): boolean {
+    if (!imageFile || !isSafeImageFileName(imageFile)) {
+      return false;
+    }
+
+    try {
+      return fs.statSync(this.getAbsolutePath(imageFile)).isFile();
+    } catch {
+      return false;
+    }
+  }
+
   toVscodeFileUrl(imageFile: string): string {
     const fileUrl = pathToFileURL(this.getAbsolutePath(imageFile)).href;
     return vscode.Uri.parse(fileUrl.replace('file://', 'vscode-file://vscode-app')).toString();

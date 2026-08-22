@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 
-import { buildPanelState, PanelStatePayload, WebviewRegionState } from '../panel/buildPanelState';
+import { buildPanelState } from '../panel/buildPanelState';
 import { BackgroundRegion, RegionSettingsPatch } from '../types';
 import { ConfigManager } from '../configManager';
 
@@ -33,7 +33,9 @@ export class PreviewPanel {
         retainContextWhenHidden: true,
         localResourceRoots: [
           this.context.extensionUri,
-          vscode.Uri.joinPath(this.context.globalStorageUri, 'images')
+          vscode.Uri.file(
+            vscode.Uri.joinPath(this.context.globalStorageUri, 'images').fsPath
+          )
         ]
       }
     );
@@ -62,14 +64,6 @@ export class PreviewPanel {
       this.panel.webview,
       this.context
     );
-    this.refreshWithPayload(payload);
-  }
-
-  refreshWithPayload(payload: PanelStatePayload): void {
-    if (!this.panel) {
-      return;
-    }
-
     this.panel.webview.postMessage({ type: 'state', payload });
   }
 
@@ -79,14 +73,6 @@ export class PreviewPanel {
     }
 
     this.panel.webview.postMessage({ type: 'regionPatch', region, patch });
-  }
-
-  updateRegionState(region: BackgroundRegion, config: WebviewRegionState): void {
-    if (!this.panel) {
-      return;
-    }
-
-    this.panel.webview.postMessage({ type: 'regionUpdate', region, config });
   }
 
   private getHtml(webview: vscode.Webview): string {
@@ -110,7 +96,7 @@ export class PreviewPanel {
 <body>
   <header class="preview-toolbar">
     <h1>Layout Preview</h1>
-    <p>Live preview of your background settings. Adjust options in the sidebar, then Apply &amp; Reload when ready.</p>
+    <p>Live preview of your background settings. Adjust options in the sidebar, then Apply &amp; Restart when ready.</p>
   </header>
   <div class="workbench" id="workbench">
     <div class="sim-region sim-activity" data-region="activity">

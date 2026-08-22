@@ -7,8 +7,8 @@ import { PatchApplier } from './patch/patchApplier';
 import { PreviewPanel } from './preview/PreviewPanel';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const configManager = new ConfigManager(context);
   const imageStorage = new ImageStorage(context);
+  const configManager = new ConfigManager(context, imageStorage);
   const patchApplier = new PatchApplier(context, configManager, imageStorage);
   const previewPanel = new PreviewPanel(context, configManager);
 
@@ -28,22 +28,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     )
   );
 
-  void imageStorage.ensureReady().catch(error => {
+  try {
+    await imageStorage.ensureReady();
+  } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     void vscode.window.showErrorMessage(
       `Custom Background Images: could not prepare image storage: ${message}`
     );
-  });
+    return;
+  }
 
   context.subscriptions.push(
     vscode.commands.registerCommand('customBackgroundImages.apply', async () => {
-      await patchApplier.applyAndReload();
+      await patchApplier.applyAndRestart();
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('customBackgroundImages.disable', async () => {
-      await patchApplier.disableAndReload();
+      await patchApplier.disableAndRestart();
     })
   );
 

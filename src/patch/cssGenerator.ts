@@ -376,7 +376,7 @@ document.querySelectorAll('style.custom-background-images-theme-style').forEach(
 
     for (const region of BACKGROUND_REGIONS) {
       const config = this.settings[region];
-      if (!config.enabled || !config.imageFile) {
+      if (!config.enabled || !config.imageFile || !this.imageStorage.hasImage(config.imageFile)) {
         continue;
       }
 

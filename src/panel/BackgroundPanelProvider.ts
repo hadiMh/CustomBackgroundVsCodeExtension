@@ -42,7 +42,9 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       enableScripts: true,
       localResourceRoots: [
         this.context.extensionUri,
-        vscode.Uri.joinPath(this.context.globalStorageUri, 'images')
+        vscode.Uri.file(
+          vscode.Uri.joinPath(this.context.globalStorageUri, 'images').fsPath
+        )
       ]
     };
 
@@ -69,10 +71,10 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
             this.previewPanel.open();
             break;
           case 'apply':
-            await this.patchApplier.applyAndReload();
+            await this.patchApplier.applyAndRestart();
             break;
           case 'disable':
-            await this.patchApplier.disableAndReload();
+            await this.patchApplier.disableAndRestart();
             break;
         }
       } catch (error) {
@@ -118,7 +120,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
 
         this.pushRegionState(region);
         void vscode.window.showInformationMessage(
-          `Image saved for ${REGION_LABELS[region]}. Open Preview Layout or click Apply & Reload.`
+          `Image saved for ${REGION_LABELS[region]}. Open Preview Layout or click Apply & Restart.`
         );
       });
     } catch (error) {
@@ -165,7 +167,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     this.view.webview.postMessage({ type: 'regionUpdate', region, config });
 
     if (this.previewPanel.isOpen) {
-      this.previewPanel.updateRegionState(region, config);
+      this.previewPanel.refresh();
     }
   }
 
@@ -183,7 +185,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     this.view.webview.postMessage({ type: 'state', payload });
 
     if (this.previewPanel.isOpen) {
-      this.previewPanel.refreshWithPayload(payload);
+      this.previewPanel.refresh();
     }
   }
 
@@ -216,14 +218,14 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       <p class="subtitle">Pick images for each area. Use Preview Layout to see changes before applying.</p>
       <div class="page-footer">
         <button type="button" class="primary" id="preview">Preview Layout</button>
-        <button type="button" class="primary" id="apply">Apply &amp; Reload</button>
-        <button type="button" class="secondary" id="disable">Disable &amp; Reload</button>
+        <button type="button" class="primary" id="apply">Apply &amp; Restart</button>
+        <button type="button" class="secondary" id="disable">Disable &amp; Restart</button>
       </div>
     </header>
     <main class="page-scroll">
       <div id="regions"></div>
     </main>
-      <p class="note">Sliders and toggles only save a draft. Preview Layout updates live. Apply &amp; Reload is the only step that patches the real editor.</p>
+      <p class="note">Sliders and toggles only save a draft. Preview Layout updates live. Apply &amp; Restart is the only step that patches the real editor.</p>
   </div>
   <script type="application/json" id="initial-state">${initialState}</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 
 import { isSafeImageFileName } from './imagePaths';
+import { ImageStorage } from './imageStorage';
 import {
   BACKGROUND_REGIONS,
   BackgroundRegion,
@@ -13,14 +14,20 @@ import {
 const STORAGE_KEY = 'backgroundSettings';
 
 export class ConfigManager {
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly imageStorage: ImageStorage
+  ) {}
 
   getSettings(): BackgroundSettings {
     const settings = normalizeSettings(this.context.globalState.get<unknown>(STORAGE_KEY));
 
     for (const region of BACKGROUND_REGIONS) {
       const imageFile = settings[region].imageFile;
-      if (imageFile && !isSafeImageFileName(imageFile)) {
+      if (imageFile && (
+        !isSafeImageFileName(imageFile) ||
+        !this.imageStorage.hasImage(imageFile)
+      )) {
         settings[region].imageFile = undefined;
       }
     }
