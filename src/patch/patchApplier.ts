@@ -14,13 +14,15 @@ function settingsFingerprint(settings: BackgroundSettings): string {
 }
 
 export class PatchApplier {
-  private readonly patcher = new HtmlPatcher();
+  private readonly patcher: HtmlPatcher;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly configManager: ConfigManager,
     private readonly imageStorage: ImageStorage
-  ) {}
+  ) {
+    this.patcher = new HtmlPatcher(context);
+  }
 
   async apply(): Promise<boolean> {
     if (!this.configManager.isEnabled()) {
@@ -60,16 +62,13 @@ export class PatchApplier {
     const settings = this.configManager.getSettings();
     const cachedVersion = this.context.globalState.get<string>(APPLIED_PATCH_VERSION_KEY);
     const appliedFingerprint = this.context.globalState.get<string>(APPLIED_SETTINGS_KEY);
-    if (
-      cachedVersion === PATCH_VERSION &&
-      appliedFingerprint === settingsFingerprint(settings)
-    ) {
-      return false;
-    }
 
     try {
       const state = await this.patcher.getPatchState();
       if (state === PatchState.None || state === PatchState.Legacy) {
+        return true;
+      }
+      if (!(await this.patcher.hasCurrentChecksum())) {
         return true;
       }
       return (

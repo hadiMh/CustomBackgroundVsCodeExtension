@@ -14,10 +14,6 @@ interface ActiveRegion {
   grayscale: number;
 }
 
-const CORRUPTION_MESSAGES = [
-  'installation appears to be corrupt. Please reinstall.'
-];
-
 function buildFilter(blur: number, brightness: number, grayscale: number): string {
   const blurPx = Number(blur) || 0;
   const brightnessValue = Number(brightness) || 1;
@@ -390,7 +386,6 @@ export class CssGenerator {
     return `
 ${this.buildCleanupScript()}
 ${this.buildThemeStyle()}
-${this.buildCorruptionHideStyle()}
 const style = document.createElement('style');
 style.className = 'custom-background-images-style';
 style.textContent = ${JSON.stringify(style)};
@@ -438,18 +433,6 @@ body { ${MIX_BLEND_MODE_VAR}: unset; }
 body:has(> .monaco-workbench.vs-dark) { ${MIX_BLEND_MODE_VAR}: screen; }
 \`;
 document.head.appendChild(themeStyle);
-`;
-  }
-
-  private buildCorruptionHideStyle(): string {
-    const rules = CORRUPTION_MESSAGES.map(
-      msg => `.notification-toast-container:has([aria-label*='${msg}']) { display: none !important; }`
-    ).join('\n');
-
-    return `
-const hideStyle = document.createElement('style');
-hideStyle.textContent = ${JSON.stringify(rules)};
-document.head.appendChild(hideStyle);
 `;
   }
 

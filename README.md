@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases">
-    <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" />
+    <img alt="Version 1.0.2" src="https://img.shields.io/badge/version-1.0.2-007ACC?style=flat-square&logo=visualstudiocode&logoColor=white" />
   </a>
   &nbsp;
   <a href="https://github.com/hadiMh/CustomBackgroundVsCodeExtension/issues">
@@ -64,12 +64,37 @@ Most background extensions ask you to edit `settings.json`, guess your values, a
 | 🧭 **Visual sidebar panel** | Choose images, move sliders, and toggle regions from a dedicated activity-bar UI — no manual JSON editing |
 | 🖥️ **Full workbench preview** | Open **Preview Layout** for a simulated editor that updates in real time before you commit |
 | 🤖 **Cursor agent sidebar** | First-class support for Cursor’s agent / unified sidebar, including glass-surface transparency |
-| ⚡ **One reload to apply** | Happy with the preview? Click **Apply & Reload** once — disable or remove a region and the workbench updates automatically |
+| ⚡ **One reload to apply** | Happy with the preview? Click **Apply & Reload** once — sliders and toggles stay in draft until you explicitly apply them |
 | 🔄 **Safe disable & restore** | **Disable & Reload** or uninstall removes the patch and restores your original `workbench.html` |
 
 <p align="center">
   <img width="3554" height="2390" alt="Custom Background Images — workbench with per-region backgrounds" src="https://github.com/user-attachments/assets/84eb38c2-75b1-4e1d-b10c-1df3e60c9d36" />
 </p>
+
+---
+
+## Improvements in 1.0.2
+
+This release includes the fixes made for the two reported issues and a safer
+Cursor integration:
+
+- **No reload while tuning** — changing opacity, blur, size, brightness,
+  grayscale, or region toggles only updates the draft and live preview.
+  **Apply & Reload** and **Disable & Reload** are the only actions that modify
+  the real workbench.
+- **No stacked patches** — applying settings repeatedly replaces the previous
+  versioned patch instead of appending another copy to `workbench.html`.
+- **Cursor integrity warning resolved** — the extension now updates the exact
+  `workbench.html` checksum in `product.json` after an intentional patch. As a
+  result, Cursor no longer shows **“Your Cursor installation appears to be
+  corrupt. Please reinstall.”** for this wallpaper change.
+- **Safe recovery** — the original `workbench.html` and `product.json` are
+  backed up per editor build. Writes are coordinated, verified afterward, and
+  can retry with administrator permissions when required.
+
+The toast is not hidden with a UI script. The integrity check receives the
+correct fingerprint of the intentional patch, so unrelated file changes can
+still be reported normally.
 
 ---
 
@@ -126,19 +151,19 @@ cursor --install-extension HadiHajihosseini.custom-background-images
 
 #### 3. Install from a release (.vsix)
 
-1. Download the latest `custom-background-images-1.0.1.vsix` from [Releases](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases).
+1. Download the latest `custom-background-images-1.0.2.vsix` from [Releases](https://github.com/hadiMh/CustomBackgroundVsCodeExtension/releases).
 2. Install the file:
 
 **VS Code:**
 
 ```bash
-code --install-extension /path/to/custom-background-images-1.0.1.vsix
+code --install-extension /path/to/custom-background-images-1.0.2.vsix
 ```
 
 **Cursor:**
 
 ```bash
-cursor --install-extension /path/to/custom-background-images-1.0.1.vsix
+cursor --install-extension /path/to/custom-background-images-1.0.2.vsix
 ```
 
 You can also open the Extensions view, choose **Install from VSIX…**, and select the downloaded file.
@@ -170,7 +195,9 @@ Settings panel / preview webviews (live UI)
         ↓
 CSS + mount script generated per enabled region
         ↓
-workbench.html patched (versioned marker block)
+Original workbench files backed up
+        ↓
+workbench.html patched + product.json checksum synchronized
         ↓
 Window reload  →  backgrounds rendered in real workbench
 ```
@@ -178,9 +205,10 @@ Window reload  →  backgrounds rendered in real workbench
 1. **Store** — Selected images are copied into the extension’s global storage directory (one file per region selection).
 2. **Configure** — Region settings persist in extension global state (`backgroundSettings`).
 3. **Generate** — A CSS injection script is built for each enabled region, using `vscode-file://` URLs for local image access.
-4. **Patch** — The script is inserted into `workbench.html` inside a versioned HTML comment marker (`custom-background-images@1.0.1`).
-5. **Reload** — After reload, injected styles attach background overlays via pseudo-elements (and a DOM mount script for the agent sidebar).
-6. **Restore** — **Disable & Reload**, uninstall, or a legacy re-apply replaces the marker block and removes the patch.
+4. **Protect** — Before modifying an editor build, the original `workbench.html` and `product.json` are backed up.
+5. **Patch and verify** — The script is inserted into `workbench.html` inside a versioned HTML comment marker (`custom-background-images@1.0.2`), the matching checksum is written to `product.json`, and the final files are verified.
+6. **Reload** — After reload, injected styles attach background overlays via pseudo-elements (and a DOM mount script for the agent sidebar).
+7. **Restore** — **Disable & Reload**, uninstall, or a legacy re-apply replaces the marker block and removes the patch.
 
 ### Agent / secondary sidebar
 
@@ -325,7 +353,7 @@ vsce package
 Install locally:
 
 ```bash
-code --install-extension custom-background-images-1.0.1.vsix
+code --install-extension custom-background-images-1.0.2.vsix
 ```
 
 `out/` must be compiled first; `src/` is excluded from the published extension via `.vscodeignore`.
@@ -344,7 +372,13 @@ This extension modifies your editor installation’s `workbench.html` file. That
 
 ### Integrity notifications
 
-Because `workbench.html` is modified, the editor may show an “installation appears to be corrupt” toast. The extension suppresses that specific notification while the patch is active. This is expected behavior for this approach — not an indication that your editor binaries are damaged.
+Because `workbench.html` is modified, the extension updates the matching
+checksum in `product.json` whenever it applies or restores the patch. This
+keeps the intentional change recognized by Cursor/VS Code’s integrity check,
+so the Cursor corrupt-installation toast does not appear for this wallpaper
+patch. The extension does not disable integrity checking or hide unrelated
+warnings. A backup of both files is kept per editor build so restore can
+return the original state.
 
 ### Uninstall
 
