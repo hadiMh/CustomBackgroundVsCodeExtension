@@ -9,22 +9,39 @@ import { HtmlPatcher, PATCH_VERSION, PatchState } from './htmlPatcher';
 const APPLIED_PATCH_VERSION_KEY = 'appliedPatchVersion';
 const APPLIED_SETTINGS_KEY = 'appliedSettingsFingerprint';
 
-function settingsFingerprint(settings: BackgroundSettings): string {
+function settingsSnapshot(settings: BackgroundSettings): string {
   return JSON.stringify(settings);
 }
 
 export class PatchApplier {
-  private readonly patcher = new HtmlPatcher();
+  private readonly patcher: HtmlPatcher;
+  private operation: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly configManager: ConfigManager,
     private readonly imageStorage: ImageStorage
-  ) {}
+  ) {
+    this.patcher = new HtmlPatcher({
+      appRoot: vscode.env.appRoot,
+      globalStoragePath: context.globalStorageUri.fsPath,
+      requestElevation: async message => {
+        const retry = 'Retry with Admin/Sudo';
+        const choice = await vscode.window.showErrorMessage(message, retry);
+        return choice === retry;
+      }
+    });
+  }
 
   async apply(): Promise<boolean> {
+    return this.enqueue(() => this.applyInternal());
+  }
+
+  private async applyInternal(): Promise<boolean> {
+    this.assertDesktopHost();
+
     if (!this.configManager.isEnabled()) {
-      return this.disable();
+      return this.disableInternal();
     }
 
     const settings = this.configManager.getSettings();
@@ -32,51 +49,63 @@ export class PatchApplier {
     const script = await generator.buildScript();
 
     if (!script.trim()) {
-      return this.disable();
+      return this.disableInternal();
     }
 
     const applied = await this.patcher.apply(script);
     if (applied) {
       await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, PATCH_VERSION);
-      await this.context.globalState.update(APPLIED_SETTINGS_KEY, settingsFingerprint(settings));
+      await this.context.globalState.update(
+        APPLIED_SETTINGS_KEY,
+        settingsSnapshot(settings)
+      );
+      await this.removeUnusedImages(settings);
     }
     return applied;
   }
 
   async disable(): Promise<boolean> {
+    return this.enqueue(() => this.disableInternal());
+  }
+
+  runExclusive<T>(operation: () => Promise<T>): Promise<T> {
+    return this.enqueue(operation);
+  }
+
+  private async disableInternal(): Promise<boolean> {
+    this.assertDesktopHost();
     const restored = await this.patcher.restore();
     if (restored) {
       await this.context.globalState.update(APPLIED_PATCH_VERSION_KEY, undefined);
       await this.context.globalState.update(APPLIED_SETTINGS_KEY, undefined);
+      await this.removeUnusedImages(this.configManager.getSettings());
     }
     return restored;
   }
 
   async needsReapply(): Promise<boolean> {
-    if (!this.configManager.isEnabled()) {
+    if (vscode.env.appHost !== 'desktop' || !this.configManager.isEnabled()) {
       return false;
     }
 
     const settings = this.configManager.getSettings();
     const cachedVersion = this.context.globalState.get<string>(APPLIED_PATCH_VERSION_KEY);
     const appliedFingerprint = this.context.globalState.get<string>(APPLIED_SETTINGS_KEY);
-    if (
-      cachedVersion === PATCH_VERSION &&
-      appliedFingerprint === settingsFingerprint(settings)
-    ) {
-      return false;
-    }
 
     try {
       const state = await this.patcher.getPatchState();
       if (state === PatchState.None || state === PatchState.Legacy) {
         return true;
       }
+      if (!(await this.patcher.hasCurrentChecksum())) {
+        return true;
+      }
       return (
         cachedVersion !== PATCH_VERSION ||
-        appliedFingerprint !== settingsFingerprint(settings)
+        appliedFingerprint !== settingsSnapshot(settings)
       );
-    } catch {
+    } catch (error) {
+      console.error('Custom Background Images: could not inspect the current patch.', error);
       return false;
     }
   }
@@ -86,35 +115,77 @@ export class PatchApplier {
       if (!(await this.needsReapply())) {
         return;
       }
-    } catch {
+    } catch (error) {
+      console.error('Custom Background Images: could not determine whether reapply is needed.', error);
       return;
     }
 
     const choice = await vscode.window.showInformationMessage(
-      'Custom Background Images is ready. Apply changes and reload?',
-      'Apply and Reload',
+      'Custom Background Images is ready. Apply changes and restart Cursor?',
+      'Apply and Restart',
       'Later'
     );
 
-    if (choice === 'Apply and Reload') {
-      await this.applyAndReload();
+    if (choice === 'Apply and Restart') {
+      await this.applyAndRestart();
     }
   }
 
-  async applyAndReload(): Promise<void> {
+  async applyAndRestart(): Promise<void> {
+    await this.restartAfter(
+      () => this.apply(),
+      'Failed to apply background images. You may need to run the editor with admin privileges.'
+    );
+  }
+
+  async disableAndRestart(): Promise<void> {
+    await this.restartAfter(
+      () => this.disable(),
+      'Failed to disable background images. The editor files were not changed.'
+    );
+  }
+
+  private async restartAfter(
+    operation: () => Promise<boolean>,
+    failureMessage: string
+  ): Promise<void> {
     try {
-      const ok = await this.apply();
+      const ok = await operation();
       if (!ok) {
-        vscode.window.showErrorMessage(
-          'Failed to apply background images. You may need to run Cursor/VS Code with admin privileges.'
-        );
+        void vscode.window.showErrorMessage(failureMessage);
         return;
       }
 
-      await vscode.commands.executeCommand('workbench.action.reloadWindow');
+      await vscode.commands.executeCommand('workbench.action.quit');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      vscode.window.showErrorMessage(`Custom Background Images: ${message}`);
+      void vscode.window.showErrorMessage(`Custom Background Images: ${message}`);
     }
+  }
+
+  private async removeUnusedImages(settings: BackgroundSettings): Promise<void> {
+    try {
+      await this.imageStorage.removeUnusedImages(settings);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      void vscode.window.showWarningMessage(
+        `Custom Background Images: unused image cleanup failed: ${message}`
+      );
+    }
+  }
+
+  private assertDesktopHost(): void {
+    if (vscode.env.appHost !== 'desktop') {
+      throw new Error('Custom Background Images only supports the desktop editor host.');
+    }
+  }
+
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.operation.then(operation, operation);
+    this.operation = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
   }
 }

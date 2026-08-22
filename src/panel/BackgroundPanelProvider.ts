@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 
 import { ConfigManager } from '../configManager';
@@ -9,13 +10,18 @@ import {
   buildRegionState,
   serializePanelStateForHtml
 } from './buildPanelState';
-import { BackgroundRegion, REGION_LABELS, RegionBackgroundConfig } from '../types';
+import {
+  BackgroundRegion,
+  isBackgroundRegion,
+  parseRegionPatch,
+  REGION_LABELS,
+  RegionSettingsPatch
+} from '../types';
 
 export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'customBackgroundImages.settings';
 
   private view?: vscode.WebviewView;
-  private webview?: vscode.Webview;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -31,14 +37,14 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     _token: vscode.CancellationToken
   ): void {
     this.view = webviewView;
-    this.webview = webviewView.webview;
 
     webviewView.webview.options = {
       enableScripts: true,
       localResourceRoots: [
         this.context.extensionUri,
-        this.context.globalStorageUri,
-        vscode.Uri.joinPath(this.context.globalStorageUri, 'images')
+        vscode.Uri.file(
+          vscode.Uri.joinPath(this.context.globalStorageUri, 'images').fsPath
+        )
       ]
     };
 
@@ -47,28 +53,28 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
 
     webviewView.webview.onDidReceiveMessage(async message => {
       try {
-        switch (message.type) {
+        const data = asMessage(message);
+        switch (data.type) {
           case 'ready':
             this.pushState();
             break;
           case 'pickImage':
-            await this.pickImage(message.region as BackgroundRegion);
+            await this.pickImage(asRegion(data));
             break;
           case 'clearImage':
-            await this.clearImage(message.region as BackgroundRegion);
+            await this.clearImage(asRegion(data));
             break;
           case 'updateRegion':
-            await this.updateRegion(message.region as BackgroundRegion, message.patch ?? {});
+            await this.updateRegion(asRegion(data), parseRegionPatch(data.patch));
             break;
           case 'preview':
-            await this.previewPanel.open();
+            this.previewPanel.open();
             break;
           case 'apply':
-            await this.patchApplier.applyAndReload();
+            await this.patchApplier.applyAndRestart();
             break;
           case 'disable':
-            await this.patchApplier.disable();
-            await vscode.commands.executeCommand('workbench.action.reloadWindow');
+            await this.patchApplier.disableAndRestart();
             break;
         }
       } catch (error) {
@@ -76,10 +82,6 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
         void vscode.window.showErrorMessage(`Custom Background Images: ${text}`);
       }
     });
-  }
-
-  refresh(): void {
-    this.pushState();
   }
 
   private async pickImage(region: BackgroundRegion): Promise<void> {
@@ -94,59 +96,60 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     if (!picks?.length) {
       return;
     }
+    const [selected] = picks;
+    if (!selected) {
+      return;
+    }
 
+    let imageFile: string | undefined;
     try {
-      const current = this.configManager.getSettings()[region];
-      if (current.imageFile) {
-        await this.imageStorage.removeImage(current.imageFile);
-      }
+      await this.patchApplier.runExclusive(async () => {
+        imageFile = await this.imageStorage.copyImageFromUserSelection(
+          region,
+          selected.fsPath
+        );
+        try {
+          await this.configManager.updateRegion(region, {
+            imageFile,
+            enabled: true
+          });
+        } catch (error) {
+          await this.imageStorage.removeImage(imageFile).catch(() => undefined);
+          throw error;
+        }
 
-      const imageFile = await this.imageStorage.copyImageFromUserSelection(region, picks[0].fsPath);
-      await this.configManager.updateRegion(region, {
-        imageFile,
-        enabled: true,
-        size: 'cover',
-        position: 'center'
+        this.pushRegionState(region);
+        void vscode.window.showInformationMessage(
+          `Image saved for ${REGION_LABELS[region]}. Open Preview Layout or click Apply & Restart.`
+        );
       });
-
-      this.pushRegionState(region);
-      vscode.window.showInformationMessage(
-        `Image saved for ${REGION_LABELS[region]}. Open Preview Layout or click Apply & Reload.`
-      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      vscode.window.showErrorMessage(message);
+      void vscode.window.showErrorMessage(message);
     }
   }
 
   private async clearImage(region: BackgroundRegion): Promise<void> {
-    const current = this.configManager.getSettings()[region];
-    await this.imageStorage.removeImage(current.imageFile);
-    await this.configManager.updateRegion(region, {
-      imageFile: undefined,
-      enabled: false
+    await this.patchApplier.runExclusive(async () => {
+      await this.configManager.updateRegion(region, {
+        imageFile: undefined,
+        enabled: false
+      });
+      this.pushRegionState(region);
     });
-    this.pushRegionState(region);
-    await this.syncWorkbenchPatchAndReload();
   }
 
   private async updateRegion(
     region: BackgroundRegion,
-    patch: Partial<RegionBackgroundConfig>
+    patch: RegionSettingsPatch
   ): Promise<void> {
-    await this.configManager.updateRegion(region, patch);
+    await this.patchApplier.runExclusive(async () => {
+      await this.configManager.updateRegion(region, patch);
 
-    if (this.previewPanel.isOpen) {
-      this.previewPanel.patchRegion(region, patch);
-    }
-
-    if (patch.enabled === false || patch.imageFile === undefined) {
-      await this.syncWorkbenchPatchAndReload();
-    }
-  }
-
-  private async syncWorkbenchPatchAndReload(): Promise<void> {
-    await this.patchApplier.applyAndReload();
+      if (this.previewPanel.isOpen) {
+        this.previewPanel.patchRegion(region, patch);
+      }
+    });
   }
 
   private pushRegionState(region: BackgroundRegion): void {
@@ -164,7 +167,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     this.view.webview.postMessage({ type: 'regionUpdate', region, config });
 
     if (this.previewPanel.isOpen) {
-      this.previewPanel.updateRegionState(region, config);
+      this.previewPanel.refresh();
     }
   }
 
@@ -182,7 +185,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
     this.view.webview.postMessage({ type: 'state', payload });
 
     if (this.previewPanel.isOpen) {
-      this.previewPanel.refreshWithPayload(payload);
+      this.previewPanel.refresh();
     }
   }
 
@@ -203,7 +206,7 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource} 'nonce-${nonce}'; img-src ${webview.cspSource} data:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource} 'nonce-${nonce}'; img-src ${webview.cspSource};" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="${styleUri}" />
   <title>Custom Background Images</title>
@@ -215,14 +218,14 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
       <p class="subtitle">Pick images for each area. Use Preview Layout to see changes before applying.</p>
       <div class="page-footer">
         <button type="button" class="primary" id="preview">Preview Layout</button>
-        <button type="button" class="primary" id="apply">Apply &amp; Reload</button>
-        <button type="button" class="secondary" id="disable">Disable &amp; Reload</button>
+        <button type="button" class="primary" id="apply">Apply &amp; Restart</button>
+        <button type="button" class="secondary" id="disable">Disable &amp; Restart</button>
       </div>
     </header>
     <main class="page-scroll">
       <div id="regions"></div>
     </main>
-    <p class="note">Preview updates live as you change settings. Apply &amp; Reload patches the real editor (requires one reload).</p>
+      <p class="note">Sliders and toggles only save a draft. Preview Layout updates live. Apply &amp; Restart is the only step that patches the real editor.</p>
   </div>
   <script type="application/json" id="initial-state">${initialState}</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
@@ -231,11 +234,20 @@ export class BackgroundPanelProvider implements vscode.WebviewViewProvider {
   }
 }
 
-function getNonce(): string {
-  let text = '';
-  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  for (let i = 0; i < 32; i++) {
-    text += possible.charAt(Math.floor(Math.random() * possible.length));
+function asMessage(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('Invalid webview message.');
   }
-  return text;
+  return value as Record<string, unknown>;
+}
+
+function asRegion(message: Record<string, unknown>): BackgroundRegion {
+  if (!isBackgroundRegion(message.region)) {
+    throw new Error('Invalid background region.');
+  }
+  return message.region;
+}
+
+function getNonce(): string {
+  return randomBytes(16).toString('base64url');
 }

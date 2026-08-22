@@ -1,5 +1,11 @@
 import { ImageStorage } from '../imageStorage';
-import { BackgroundRegion, BackgroundSettings } from '../types';
+import {
+  BACKGROUND_REGIONS,
+  BackgroundPosition,
+  BackgroundRegion,
+  BackgroundSettings,
+  BackgroundSize
+} from '../types';
 
 const MIX_BLEND_MODE_VAR = '--ebi-mix-blend-mode';
 
@@ -7,16 +13,12 @@ interface ActiveRegion {
   region: BackgroundRegion;
   imageUrl: string;
   opacity: number;
-  size: string;
-  position: string;
+  size: BackgroundSize;
+  position: BackgroundPosition;
   blur: number;
   brightness: number;
   grayscale: number;
 }
-
-const CORRUPTION_MESSAGES = [
-  'installation appears to be corrupt. Please reinstall.'
-];
 
 function buildFilter(blur: number, brightness: number, grayscale: number): string {
   const blurPx = Number(blur) || 0;
@@ -41,57 +43,16 @@ function overlayTransform(blur: number): string {
   return Number(blur) > 0 ? 'scale(1.12)' : 'none';
 }
 
-function buildBackgroundOverlayRules(
-  selectors: string[],
-  region: ActiveRegion,
-  options: { pseudo: '::before' | '::after'; zIndex: number; mixBlendMode: string }
-): string {
-  const filter = buildFilter(region.blur, region.brightness, region.grayscale);
-  const backgroundSize = backgroundSizeValue(region.size);
-  const bgUrl = backgroundImageUrl(region.imageUrl);
-  const transform = overlayTransform(region.blur);
+const AUXILIARY_ROOT_SELECTORS = [
+  `[id='workbench.parts.auxiliarybar']`,
+  `[id='workbench.parts.unifiedsidebar']`,
+  `.unified-agents-sidebar`,
+  `[data-component=agent-panel]`,
+  `.agent-panel`
+] as const;
 
-  return selectors
-    .map(selector => {
-      const pseudo = options.pseudo;
-      const legacyPseudo = pseudo === '::after' ? '::before' : '::after';
-
-      return `${selector} {
-  position: relative !important;
-  isolation: isolate;
-  overflow: hidden;
-}
-${selector}${legacyPseudo} {
-  content: none !important;
-  display: none !important;
-  background-image: none !important;
-}
-${selector}${pseudo} {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: ${options.zIndex};
-  pointer-events: none;
-  opacity: ${region.opacity};
-  background-image: ${bgUrl} !important;
-  background-size: ${backgroundSize} !important;
-  background-repeat: no-repeat !important;
-  background-position: ${region.position} !important;
-  filter: ${filter} !important;
-  -webkit-filter: ${filter} !important;
-  transform: ${transform};
-  transform-origin: center;
-  will-change: filter;
-  mix-blend-mode: ${options.mixBlendMode};
-}`;
-    })
-    .join('\n');
-}
-
-function backgroundSizeValue(size: string): string {
-  return size === 'contain' || size === 'auto' ? size : 'cover';
+function backgroundSizeValue(size: BackgroundSize): string {
+  return size;
 }
 
 function backgroundImageUrl(imageUrl: string): string {
@@ -114,19 +75,12 @@ function regionSelector(region: BackgroundRegion): string {
     case 'panel':
       return `[id='workbench.parts.panel'], .split-view-view > .part.panel`;
     case 'auxiliarybar':
-      return '';
+      throw new Error('The auxiliary bar uses a DOM-mounted background.');
   }
 }
 
-function buildAuxiliarybarStyle(region: ActiveRegion): string {
-  const roots = [
-    `[id='workbench.parts.auxiliarybar']`,
-    `[id='workbench.parts.unifiedsidebar']`,
-    `.agent-panel`,
-    `[data-component=agent-panel]`
-  ];
-
-  const variableOverrides = roots
+function buildAuxiliarybarStyle(): string {
+  const variableOverrides = AUXILIARY_ROOT_SELECTORS
     .map(
       root => `${root} {
   --composer-pane-background: transparent !important;
@@ -179,20 +133,27 @@ function buildAuxiliarybarStyle(region: ActiveRegion): string {
     )
     .join('\n');
 
+  const pseudoResetSelectors = [
+    ...AUXILIARY_ROOT_SELECTORS,
+    `[id='workbench.parts.auxiliarybar'] > .content`,
+    `[id='workbench.parts.unifiedsidebar'] > .content`
+  ]
+    .flatMap(root => [`${root}::after`, `${root}::before`])
+    .join(',\n');
+  const contentLayerRules = AUXILIARY_ROOT_SELECTORS
+    .map(
+      root => `${root} > :not(.ebi-agent-bg-overlay) {
+  position: relative;
+  z-index: 1;
+}`
+    )
+    .join('\n');
+
   const glassReset = `
 .agent-panel .glass-agent-conversation-tiling .ui-tiling-panel:not([data-focused]) {
   filter: none !important;
 }
-[id='workbench.parts.unifiedsidebar']::after,
-[id='workbench.parts.unifiedsidebar']::before,
-[id='workbench.parts.auxiliarybar'] > .content::after,
-[id='workbench.parts.auxiliarybar'] > .content::before,
-.unified-agents-sidebar::after,
-.unified-agents-sidebar::before,
-.agent-panel::after,
-.agent-panel::before,
-[data-component=agent-panel]::after,
-[data-component=agent-panel]::before {
+${pseudoResetSelectors} {
   content: none !important;
   display: none !important;
   background-image: none !important;
@@ -210,15 +171,8 @@ function buildAuxiliarybarStyle(region: ActiveRegion): string {
   height: 100%;
   pointer-events: none;
   transform-origin: center;
-  will-change: filter;
 }
-[id='workbench.parts.unifiedsidebar'] > .content > :not(.ebi-agent-bg-overlay),
-.unified-agents-sidebar > :not(.ebi-agent-bg-overlay),
-[data-component=agent-panel] > :not(.ebi-agent-bg-overlay),
-.agent-panel > :not(.ebi-agent-bg-overlay) {
-  position: relative;
-  z-index: 1;
-}`;
+${contentLayerRules}`;
 
   return [variableOverrides, transparency, glassReset].join('\n\n');
 }
@@ -226,7 +180,7 @@ function buildAuxiliarybarStyle(region: ActiveRegion): string {
 function buildAuxiliarybarMountScript(region: ActiveRegion): string {
   const filter = buildFilter(region.blur, region.brightness, region.grayscale);
   const objectFit =
-    region.size === 'contain' ? 'contain' : region.size === 'auto' ? 'auto' : 'cover';
+    region.size === 'contain' ? 'contain' : region.size === 'auto' ? 'none' : 'cover';
   const transform = overlayTransform(region.blur);
   const configJson = JSON.stringify({
     imageUrl: region.imageUrl,
@@ -240,11 +194,18 @@ function buildAuxiliarybarMountScript(region: ActiveRegion): string {
   return `
 (function() {
   const config = ${configJson};
-  const rootSelectors = [
-    "[id='workbench.parts.unifiedsidebar']",
-    "[data-component=agent-panel]",
-    ".unified-agents-sidebar"
-  ];
+  const rootSelectors = ${JSON.stringify(AUXILIARY_ROOT_SELECTORS)};
+
+  function hasMatchingAncestor(element) {
+    let parent = element.parentElement;
+    while (parent) {
+      if (rootSelectors.some(function(selector) { return parent.matches(selector); })) {
+        return true;
+      }
+      parent = parent.parentElement;
+    }
+    return false;
+  }
 
   function mountAgentBackground() {
     const seen = new Set();
@@ -252,6 +213,9 @@ function buildAuxiliarybarMountScript(region: ActiveRegion): string {
     for (const selector of rootSelectors) {
       for (const root of document.querySelectorAll(selector)) {
         if (!(root instanceof HTMLElement) || seen.has(root)) {
+          continue;
+        }
+        if (hasMatchingAncestor(root)) {
           continue;
         }
         seen.add(root);
@@ -287,6 +251,7 @@ function buildAuxiliarybarMountScript(region: ActiveRegion): string {
         img.style.opacity = String(config.opacity);
         img.style.filter = config.filter;
         img.style.webkitFilter = config.filter;
+        img.style.willChange = config.filter === 'none' ? '' : 'filter';
         img.style.transform = config.transform;
         img.style.transformOrigin = config.transform === 'none' ? '' : 'center';
       }
@@ -324,6 +289,7 @@ function buildStandardRegionStyle(region: ActiveRegion): string {
   const backgroundSize = backgroundSizeValue(region.size);
   const bgUrl = backgroundImageUrl(region.imageUrl);
   const transform = overlayTransform(region.blur);
+  const willChange = filter === 'none' ? '' : 'will-change: filter;';
 
   const rules = [
     `
@@ -353,7 +319,7 @@ ${withPseudoElement(selector, '::after')} {
   -webkit-filter: ${filter} !important;
   transform: ${transform};
   transform-origin: center;
-  will-change: filter;
+  ${willChange}
   mix-blend-mode: var(${MIX_BLEND_MODE_VAR});
   transition: opacity 0.3s ease;
 }
@@ -390,7 +356,6 @@ export class CssGenerator {
     return `
 ${this.buildCleanupScript()}
 ${this.buildThemeStyle()}
-${this.buildCorruptionHideStyle()}
 const style = document.createElement('style');
 style.className = 'custom-background-images-style';
 style.textContent = ${JSON.stringify(style)};
@@ -402,25 +367,25 @@ ${agentScript}`;
     return `
 document.querySelectorAll('.ebi-agent-bg-overlay').forEach(function(el) { el.remove(); });
 document.querySelectorAll('style.custom-background-images-style').forEach(function(el) { el.remove(); });
+document.querySelectorAll('style.custom-background-images-theme-style').forEach(function(el) { el.remove(); });
 `;
   }
 
   private async getActiveRegions(): Promise<ActiveRegion[]> {
     const regions: ActiveRegion[] = [];
 
-    for (const region of Object.keys(this.settings) as BackgroundRegion[]) {
+    for (const region of BACKGROUND_REGIONS) {
       const config = this.settings[region];
-      if (!config.enabled || !config.imageFile) {
+      if (!config.enabled || !config.imageFile || !this.imageStorage.hasImage(config.imageFile)) {
         continue;
       }
 
-      const absolutePath = this.imageStorage.getAbsolutePath(config.imageFile);
       regions.push({
         region,
-        imageUrl: this.imageStorage.toVscodeFileUrl(absolutePath),
+        imageUrl: this.imageStorage.toVscodeFileUrl(config.imageFile),
         opacity: Math.min(Math.max(config.opacity, 0), 1),
-        size: config.size || 'cover',
-        position: config.position || 'center',
+        size: config.size,
+        position: config.position,
         blur: config.blur,
         brightness: config.brightness,
         grayscale: config.grayscale
@@ -433,6 +398,7 @@ document.querySelectorAll('style.custom-background-images-style').forEach(functi
   private buildThemeStyle(): string {
     return `
 const themeStyle = document.createElement('style');
+themeStyle.className = 'custom-background-images-theme-style';
 themeStyle.textContent = \`
 body { ${MIX_BLEND_MODE_VAR}: unset; }
 body:has(> .monaco-workbench.vs-dark) { ${MIX_BLEND_MODE_VAR}: screen; }
@@ -441,23 +407,11 @@ document.head.appendChild(themeStyle);
 `;
   }
 
-  private buildCorruptionHideStyle(): string {
-    const rules = CORRUPTION_MESSAGES.map(
-      msg => `.notification-toast-container:has([aria-label*='${msg}']) { display: none !important; }`
-    ).join('\n');
-
-    return `
-const hideStyle = document.createElement('style');
-hideStyle.textContent = ${JSON.stringify(rules)};
-document.head.appendChild(hideStyle);
-`;
-  }
-
   private buildStyle(regions: ActiveRegion[]): string {
     return regions
       .map(region =>
         region.region === 'auxiliarybar'
-          ? buildAuxiliarybarStyle(region)
+          ? buildAuxiliarybarStyle()
           : buildStandardRegionStyle(region)
       )
       .join('\n');

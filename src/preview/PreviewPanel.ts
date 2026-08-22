@@ -1,27 +1,26 @@
+import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 
-import { buildPanelState, PanelStatePayload, WebviewRegionState } from '../panel/buildPanelState';
-import { BackgroundRegion, RegionBackgroundConfig } from '../types';
+import { buildPanelState } from '../panel/buildPanelState';
+import { BackgroundRegion, RegionSettingsPatch } from '../types';
 import { ConfigManager } from '../configManager';
-import { ImageStorage } from '../imageStorage';
 
 export class PreviewPanel {
-  private panel?: vscode.WebviewPanel;
+  private panel: vscode.WebviewPanel | undefined;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
-    private readonly configManager: ConfigManager,
-    private readonly imageStorage: ImageStorage
+    private readonly configManager: ConfigManager
   ) {}
 
   get isOpen(): boolean {
     return !!this.panel;
   }
 
-  async open(): Promise<void> {
+  open(): void {
     if (this.panel) {
       this.panel.reveal(vscode.ViewColumn.One, true);
-      await this.refresh();
+      this.refresh();
       return;
     }
 
@@ -34,8 +33,9 @@ export class PreviewPanel {
         retainContextWhenHidden: true,
         localResourceRoots: [
           this.context.extensionUri,
-          this.context.globalStorageUri,
-          vscode.Uri.joinPath(this.context.globalStorageUri, 'images')
+          vscode.Uri.file(
+            vscode.Uri.joinPath(this.context.globalStorageUri, 'images').fsPath
+          )
         ]
       }
     );
@@ -43,7 +43,7 @@ export class PreviewPanel {
     this.panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'icon.png');
     this.panel.webview.html = this.getHtml(this.panel.webview);
 
-    this.panel.webview.onDidReceiveMessage(async message => {
+    this.panel.webview.onDidReceiveMessage(message => {
       if (message.type === 'ready') {
         this.refresh();
       }
@@ -64,31 +64,15 @@ export class PreviewPanel {
       this.panel.webview,
       this.context
     );
-    this.refreshWithPayload(payload);
-  }
-
-  refreshWithPayload(payload: PanelStatePayload): void {
-    if (!this.panel) {
-      return;
-    }
-
     this.panel.webview.postMessage({ type: 'state', payload });
   }
 
-  patchRegion(region: BackgroundRegion, patch: Partial<RegionBackgroundConfig>): void {
+  patchRegion(region: BackgroundRegion, patch: RegionSettingsPatch): void {
     if (!this.panel) {
       return;
     }
 
     this.panel.webview.postMessage({ type: 'regionPatch', region, patch });
-  }
-
-  updateRegionState(region: BackgroundRegion, config: WebviewRegionState): void {
-    if (!this.panel) {
-      return;
-    }
-
-    this.panel.webview.postMessage({ type: 'regionUpdate', region, config });
   }
 
   private getHtml(webview: vscode.Webview): string {
@@ -104,7 +88,7 @@ export class PreviewPanel {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource} 'nonce-${nonce}'; img-src ${webview.cspSource} data:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource} 'nonce-${nonce}'; img-src ${webview.cspSource};" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="${styleUri}" />
   <title>Background Preview</title>
@@ -112,7 +96,7 @@ export class PreviewPanel {
 <body>
   <header class="preview-toolbar">
     <h1>Layout Preview</h1>
-    <p>Live preview of your background settings. Adjust options in the sidebar, then Apply &amp; Reload when ready.</p>
+    <p>Live preview of your background settings. Adjust options in the sidebar, then Apply &amp; Restart when ready.</p>
   </header>
   <div class="workbench" id="workbench">
     <div class="sim-region sim-activity" data-region="activity">
@@ -169,10 +153,5 @@ greet('world');</code></pre>
 }
 
 function getNonce(): string {
-  let text = '';
-  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  for (let i = 0; i < 32; i++) {
-    text += possible.charAt(Math.floor(Math.random() * possible.length));
-  }
-  return text;
+  return randomBytes(16).toString('base64url');
 }

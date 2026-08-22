@@ -6,15 +6,13 @@ import { BackgroundPanelProvider } from './panel/BackgroundPanelProvider';
 import { PatchApplier } from './patch/patchApplier';
 import { PreviewPanel } from './preview/PreviewPanel';
 
-let panelProvider: BackgroundPanelProvider | undefined;
-
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const configManager = new ConfigManager(context);
   const imageStorage = new ImageStorage(context);
+  const configManager = new ConfigManager(context, imageStorage);
   const patchApplier = new PatchApplier(context, configManager, imageStorage);
-  const previewPanel = new PreviewPanel(context, configManager, imageStorage);
+  const previewPanel = new PreviewPanel(context, configManager);
 
-  panelProvider = new BackgroundPanelProvider(
+  const panelProvider = new BackgroundPanelProvider(
     context,
     configManager,
     imageStorage,
@@ -30,18 +28,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     )
   );
 
-  void imageStorage.ensureReady();
+  try {
+    await imageStorage.ensureReady();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage(
+      `Custom Background Images: could not prepare image storage: ${message}`
+    );
+    return;
+  }
 
   context.subscriptions.push(
     vscode.commands.registerCommand('customBackgroundImages.apply', async () => {
-      await patchApplier.applyAndReload();
+      await patchApplier.applyAndRestart();
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('customBackgroundImages.disable', async () => {
-      await patchApplier.disable();
-      await vscode.commands.executeCommand('workbench.action.reloadWindow');
+      await patchApplier.disableAndRestart();
     })
   );
 
@@ -52,16 +57,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('customBackgroundImages.preview', async () => {
-      await previewPanel.open();
+    vscode.commands.registerCommand('customBackgroundImages.preview', () => {
+      previewPanel.open();
     })
   );
 
   setTimeout(() => {
     void patchApplier.promptApplyIfNeeded();
   }, 2500);
-}
-
-export function deactivate(): void {
-  panelProvider = undefined;
 }

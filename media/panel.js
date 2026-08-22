@@ -6,12 +6,24 @@
   const initialStateEl = document.getElementById('initial-state');
   if (initialStateEl?.textContent) {
     try {
-      state = JSON.parse(initialStateEl.textContent);
+      const parsedState = JSON.parse(initialStateEl.textContent);
+      if (isPanelState(parsedState)) {
+        state = parsedState;
+      }
     } catch {
     }
   }
 
-  const persisted = vscode.getState() || { collapsed: {} };
+  const savedState = vscode.getState();
+  const persisted = {
+    collapsed:
+      savedState &&
+      typeof savedState === 'object' &&
+      savedState.collapsed &&
+      typeof savedState.collapsed === 'object'
+        ? { ...savedState.collapsed }
+        : {}
+  };
 
   function post(type, payload = {}) {
     vscode.postMessage({ type, ...payload });
@@ -50,6 +62,7 @@
 
     img.style.filter = filterValue;
     img.style.webkitFilter = filterValue;
+    img.style.willChange = filterValue === 'none' ? '' : 'filter';
 
     if (blur > 0) {
       img.style.transform = 'scale(1.12)';
@@ -96,7 +109,8 @@
 
     img.style.opacity = String(config.opacity);
     applyPreviewEffects(img, config);
-    img.style.objectFit = config.size === 'contain' ? 'contain' : 'cover';
+    img.style.objectFit =
+      config.size === 'contain' ? 'contain' : config.size === 'auto' ? 'none' : 'cover';
     img.style.objectPosition = config.position;
   }
 
@@ -105,13 +119,14 @@
     card.className = 'region-card';
     card.dataset.region = region;
     card.open = !isCollapsed(region);
+    const regionLabel = escapeHtml(state.regionLabels[region] || region);
 
     card.innerHTML = `
       <summary>
         <div class="region-header-main">
-          <div class="region-title">${state.regionLabels[region]}</div>
-          <label class="toggle">
-            <input type="checkbox" data-field="enabled" ${config.enabled ? 'checked' : ''} />
+          <div class="region-title">${regionLabel}</div>
+          <label class="toggle" for="${region}-enabled">
+            <input id="${region}-enabled" type="checkbox" data-field="enabled" ${config.enabled ? 'checked' : ''} />
             Enabled
           </label>
         </div>
@@ -123,32 +138,32 @@
           <button type="button" class="secondary" data-action="clear" ${config.imageFile ? '' : 'disabled'}>Remove</button>
         </div>
         <div class="field">
-          <label>Opacity <span class="value-label" data-value="opacity">${config.opacity.toFixed(2)}</span></label>
-          <input type="range" data-field="opacity" min="0" max="1" step="0.01" value="${config.opacity}" />
+          <label for="${region}-opacity">Opacity <output class="value-label" data-value="opacity" aria-live="polite">${Number(config.opacity).toFixed(2)}</output></label>
+          <input id="${region}-opacity" type="range" data-field="opacity" min="0" max="1" step="0.01" value="${config.opacity}" />
         </div>
         <div class="field">
-          <label>Blur <span class="value-label" data-value="blur">${config.blur}px</span></label>
-          <input type="range" data-field="blur" min="0" max="20" step="1" value="${config.blur}" />
+          <label for="${region}-blur">Blur <output class="value-label" data-value="blur" aria-live="polite">${config.blur}px</output></label>
+          <input id="${region}-blur" type="range" data-field="blur" min="0" max="20" step="1" value="${config.blur}" />
         </div>
         <div class="field">
-          <label>Brightness <span class="value-label" data-value="brightness">${config.brightness.toFixed(2)}</span></label>
-          <input type="range" data-field="brightness" min="0.2" max="2" step="0.05" value="${config.brightness}" />
+          <label for="${region}-brightness">Brightness <output class="value-label" data-value="brightness" aria-live="polite">${Number(config.brightness).toFixed(2)}</output></label>
+          <input id="${region}-brightness" type="range" data-field="brightness" min="0.2" max="2" step="0.05" value="${config.brightness}" />
         </div>
         <div class="field">
-          <label>Grayscale <span class="value-label" data-value="grayscale">${config.grayscale.toFixed(2)}</span></label>
-          <input type="range" data-field="grayscale" min="0" max="1" step="0.05" value="${config.grayscale}" />
+          <label for="${region}-grayscale">Grayscale <output class="value-label" data-value="grayscale" aria-live="polite">${Number(config.grayscale).toFixed(2)}</output></label>
+          <input id="${region}-grayscale" type="range" data-field="grayscale" min="0" max="1" step="0.05" value="${config.grayscale}" />
         </div>
         <div class="field">
-          <label>Size</label>
-          <select data-field="size">
+          <label for="${region}-size">Size</label>
+          <select id="${region}-size" data-field="size">
             <option value="cover" ${config.size === 'cover' ? 'selected' : ''}>Cover</option>
             <option value="contain" ${config.size === 'contain' ? 'selected' : ''}>Contain</option>
             <option value="auto" ${config.size === 'auto' ? 'selected' : ''}>Auto</option>
           </select>
         </div>
         <div class="field">
-          <label>Position</label>
-          <select data-field="position">
+          <label for="${region}-position">Position</label>
+          <select id="${region}-position" data-field="position">
             ${['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right']
               .map(
                 pos =>
@@ -171,6 +186,9 @@
   }
 
   function applyRegionUpdate(region, config) {
+    if (!state.regions[region] || !config || typeof config !== 'object') {
+      return;
+    }
     state.regions[region] = { ...state.regions[region], ...config };
 
     const card = document.querySelector(`[data-region="${region}"]`);
@@ -221,13 +239,20 @@
 
     Object.keys(state.regionLabels).forEach(region => {
       const config = state.regions[region];
-      regionsRoot.appendChild(createRegionCard(region, config));
+      if (config) {
+        regionsRoot.appendChild(createRegionCard(region, config));
+      }
     });
   }
 
   document.addEventListener('click', event => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) {
+      return;
+    }
+
+    if (target.closest('.toggle')) {
+      event.stopPropagation();
       return;
     }
 
@@ -276,13 +301,6 @@
     }
   });
 
-  document.addEventListener('click', event => {
-    const target = event.target;
-    if (target instanceof HTMLInputElement && target.dataset.field === 'enabled') {
-      event.stopPropagation();
-    }
-  });
-
   document.addEventListener('input', event => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) {
@@ -324,10 +342,15 @@
 
   window.addEventListener('message', event => {
     const message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
 
     if (message.type === 'state') {
-      state = message.payload;
-      render();
+      if (isPanelState(message.payload)) {
+        state = message.payload;
+        render();
+      }
       return;
     }
 
@@ -341,4 +364,26 @@
   }
 
   post('ready');
+
+  function escapeHtml(value) {
+    const entities = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    };
+    return String(value).replace(/[&<>"']/g, character => entities[character]);
+  }
+
+  function isPanelState(value) {
+    return (
+      value &&
+      typeof value === 'object' &&
+      value.regions &&
+      typeof value.regions === 'object' &&
+      value.regionLabels &&
+      typeof value.regionLabels === 'object'
+    );
+  }
 })();
